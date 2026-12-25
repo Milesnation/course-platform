@@ -1,0 +1,1 @@
+ALTER TABLE "user_profiles" ADD COLUMN "preferred_topics" text[] DEFAULT '{}'::text[] NOT NULL;

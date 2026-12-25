@@ -1,0 +1,117 @@
+import Image from "next/image";
+import Link from "next/link";
+import { ArrowUpRight, BookOpen, Clock, Play } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
+import {
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { SpotlightCard } from "@/components/ui/spotlight-card";
+import { formatUsd, siteConfig } from "@/config/site";
+import { cn } from "@/lib/utils";
+
+export function CourseCatalog() {
+  return (
+    <section id="courses" className="relative py-20 sm:py-24">
+      <div className="mx-auto max-w-6xl px-5 sm:px-8">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <h2 className="text-2xl font-semibold leading-[1.15] tracking-[-0.025em] text-foreground sm:text-3xl">
+              Courses
+            </h2>
+            <p className="mt-2 text-base text-muted-foreground">
+              Watch free preview lessons before you buy.
+            </p>
+          </div>
+          <Link
+            href="/courses"
+            className="inline-flex items-center gap-1.5 text-sm font-medium text-primary transition-opacity hover:opacity-80"
+          >
+            View all courses
+            <ArrowUpRight className="size-4" strokeWidth={1.75} />
+          </Link>
+        </div>
+
+        <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+          {siteConfig.demoCourses.map((course) => (
+            <SpotlightCard
+              key={course.slug}
+              className="group transition-transform duration-200 hover:-translate-y-0.5"
+            >
+              <div className="flex h-full flex-col">
+                {/* 16:9 Course Cover */}
+                <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-border bg-[#050918]">
+                  <Image
+                    src={course.thumbnail}
+                    alt={course.title}
+                    fill
+                    sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 360px"
+                    className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
+                  />
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#040714]/80 via-transparent to-transparent" />
+                  <div className="absolute left-3.5 top-3.5">
+                    <Badge
+                      variant="luminous"
+                      className="border-white/15 bg-[#070c1f]/75 text-[11px] text-white"
+                    >
+                      <Play className="size-3 fill-current text-[#84a9ff]" />
+                      Free Preview
+                    </Badge>
+                  </div>
+                  <div className="absolute bottom-3 left-3.5 right-3.5 flex items-center justify-between text-[11px] text-white/85">
+                    <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
+                      <BookOpen
+                        className="size-3.5 text-[#84a9ff]"
+                        strokeWidth={1.75}
+                      />
+                      {course.lessonsCount} lessons
+                    </span>
+                    <span className="inline-flex items-center gap-1.5 font-mono tabular-nums">
+                      <Clock
+                        className="size-3.5 text-[#84a9ff]"
+                        strokeWidth={1.75}
+                      />
+                      {course.durationLabel}
+                    </span>
+                  </div>
+                </div>
+
+                <CardHeader className="flex-1 pb-5">
+                  <CardTitle className="text-base sm:text-[1.05rem]">
+                    {course.title}
+                  </CardTitle>
+                  <CardDescription className="mt-1.5 line-clamp-2">
+                    {course.subtitle}
+                  </CardDescription>
+                </CardHeader>
+
+                <CardFooter className="flex items-center justify-between border-t border-border pt-4">
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="font-mono text-lg font-semibold tabular-nums text-foreground">
+                      {formatUsd(course.priceCents)}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      one-time
+                    </span>
+                  </div>
+                  <Link
+                    href={`/courses/${course.slug}`}
+                    className={cn(
+                      buttonVariants({ variant: "secondary", size: "sm" }),
+                      "group-hover:border-border-strong"
+                    )}
+                  >
+                    Preview
+                  </Link>
+                </CardFooter>
+              </div>
+            </SpotlightCard>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}

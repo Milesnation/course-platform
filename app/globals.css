@@ -1,26 +1,268 @@
 @import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ==========================================================================
+   OBSIDIAN HORIZON DESIGN SYSTEM TOKENS
+   Source of truth for Dark (default) and Daylight Alabaster (light) themes.
+   All theme-dependent properties live on :root and .dark so nested .dark
+   surfaces (such as the dark globe hero) preserve full contrast in both modes.
+   ========================================================================== */
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Light mode — Daylight Alabaster */
+  --background: #f7f9ff;
+  --foreground: #090f24;
+  --card: #ffffff;
+  --card-foreground: #090f24;
+  --card-elevated: #f1f5ff;
+  --popover: #ffffff;
+  --popover-foreground: #090f24;
+
+  --primary: #2f5cf2;
+  --primary-foreground: #ffffff;
+  --secondary: #edf2ff;
+  --secondary-foreground: #13204a;
+  --muted: #eef2fb;
+  --muted-foreground: #4d5c82;
+  --accent: #e5ecff;
+  --accent-foreground: #0e1a42;
+
+  --success: #059669;
+  --warning: #d97706;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+
+  --border: rgba(15, 29, 77, 0.11);
+  --border-strong: rgba(47, 92, 242, 0.28);
+  --input: rgba(15, 29, 77, 0.14);
+  --ring: #2f5cf2;
+
+  --surface-glass: rgba(255, 255, 255, 0.82);
+  --surface-glass-hover: rgba(255, 255, 255, 0.96);
+  --horizon-accent: #2f5cf2;
+  --horizon-glow: rgba(47, 92, 242, 0.16);
+
+  --btn-luminous-bg: linear-gradient(180deg, #3c6bff 0%, #244de0 100%);
+  --btn-luminous-fg: #ffffff;
+  --btn-luminous-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.32),
+    0 10px 26px -8px rgba(47, 92, 242, 0.45);
+  --btn-luminous-shadow-hover:
+    inset 0 1px 0 rgba(255, 255, 255, 0.4),
+    0 14px 30px -8px rgba(47, 92, 242, 0.56);
+  --panel-shadow:
+    0 1px 2px rgba(9, 15, 36, 0.04),
+    0 14px 34px -22px rgba(22, 42, 108, 0.14);
+  --panel-featured-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 18px 48px -20px rgba(47, 92, 242, 0.2);
+
+  --radius: 0.75rem;
+}
+
+.dark {
+  /* Dark mode (default) — Obsidian Horizon */
+  --background: #040714;
+  --foreground: #f1f5ff;
+  --card: #090f24;
+  --card-foreground: #f1f5ff;
+  --card-elevated: #0e1736;
+  --popover: #0c132d;
+  --popover-foreground: #f1f5ff;
+
+  --primary: #84a9ff;
+  --primary-foreground: #050a1a;
+  --secondary: #101936;
+  --secondary-foreground: #e2ebff;
+  --muted: #0e1630;
+  --muted-foreground: #9db0d4;
+  --accent: #16224a;
+  --accent-foreground: #e8efff;
+
+  --success: #34d399;
+  --warning: #fbbf24;
+  --destructive: #f87171;
+  --destructive-foreground: #1f070a;
+
+  --border: rgba(148, 178, 255, 0.14);
+  --border-strong: rgba(156, 188, 255, 0.28);
+  --input: rgba(148, 178, 255, 0.16);
+  --ring: #84a9ff;
+
+  --surface-glass: rgba(14, 22, 50, 0.68);
+  --surface-glass-hover: rgba(24, 37, 78, 0.84);
+  --horizon-accent: #8fb3ff;
+  --horizon-glow: rgba(114, 156, 255, 0.22);
+
+  --btn-luminous-bg: linear-gradient(180deg, #ffffff 0%, #dde8ff 52%, #abc6ff 100%);
+  --btn-luminous-fg: #050a1a;
+  --btn-luminous-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 8px 28px -6px rgba(124, 166, 255, 0.45),
+    0 1px 2px rgba(4, 7, 20, 0.35);
+  --btn-luminous-shadow-hover:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    0 12px 34px -6px rgba(132, 169, 255, 0.62),
+    0 2px 4px rgba(4, 7, 20, 0.4);
+  --panel-shadow:
+    inset 0 1px 0 rgba(186, 208, 255, 0.06),
+    0 18px 44px -24px rgba(2, 5, 18, 0.82);
+  --panel-featured-shadow:
+    inset 0 1px 0 rgba(164, 194, 255, 0.22),
+    0 24px 60px -24px rgba(84, 128, 255, 0.26);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-card-elevated: var(--card-elevated);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 4px);
+  --radius-xl: calc(var(--radius) + 8px);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+/* ==========================================================================
+   BASE & BROWSER SURFACES
+   ========================================================================== */
+
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html {
+    scroll-behavior: smooth;
+    color-scheme: dark;
+  }
+
+  html:not(.dark) {
+    color-scheme: light;
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overflow-x: hidden;
+  }
+
+  ::selection {
+    background-color: color-mix(in srgb, var(--primary) 30%, transparent);
+    color: var(--foreground);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* ==========================================================================
+   SIGNATURE OBSIDIAN HORIZON UTILITIES
+   ========================================================================== */
+
+.btn-luminous {
+  background: var(--btn-luminous-bg);
+  color: var(--btn-luminous-fg);
+  box-shadow: var(--btn-luminous-shadow);
+  transition:
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 180ms ease;
+}
+
+.btn-luminous:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.04);
+  box-shadow: var(--btn-luminous-shadow-hover);
+}
+
+.btn-luminous:active {
+  transform: translateY(0);
+}
+
+.btn-luminous:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.btn-glass {
+  background: var(--surface-glass);
+  border: 1px solid var(--border-strong);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  transition:
+    background-color 180ms ease,
+    border-color 180ms ease,
+    transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.btn-glass:hover {
+  background: var(--surface-glass-hover);
+  border-color: color-mix(in srgb, var(--primary) 50%, transparent);
+  transform: translateY(-1px);
+}
+
+.surface-panel {
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: var(--panel-shadow);
+}
+
+.text-horizon-emphasis {
+  color: var(--horizon-accent);
+}
+
+.panel-featured {
+  border-color: var(--border-strong);
+  box-shadow: var(--panel-featured-shadow);
+}
+
+/* ==========================================================================
+   MOTION PRIMITIVES
+   ========================================================================== */
+
+@keyframes border-beam-spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
