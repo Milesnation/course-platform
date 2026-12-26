@@ -48,7 +48,8 @@ export default function AccountPage() {
   const [passwordSaved, setPasswordSaved] = React.useState(false);
   const [passwordError, setPasswordError] = React.useState<string | null>(null);
 
-  const [portalOpen, setPortalOpen] = React.useState(false);
+  const [openingPortal, setOpeningPortal] = React.useState(false);
+  const [portalNotice, setPortalNotice] = React.useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [deleteConfirm, setDeleteConfirm] = React.useState("");
   const [deletePassword, setDeletePassword] = React.useState("");
@@ -182,6 +183,29 @@ export default function AccountPage() {
     }
   };
 
+  const handleOpenBillingPortal = async () => {
+    setPortalNotice(null);
+    setOpeningPortal(true);
+    try {
+      const res = await fetch("/api/polar/portal", { method: "POST" });
+      const data = (await res.json().catch(() => ({}))) as {
+        url?: string;
+        error?: string;
+      };
+      if (!res.ok || !data.url) {
+        setPortalNotice(
+          data.error || "Could not open the billing portal right now."
+        );
+        return;
+      }
+      window.location.assign(data.url);
+    } catch {
+      setPortalNotice("Network error while opening the billing portal.");
+    } finally {
+      setOpeningPortal(false);
+    }
+  };
+
   const handleSignOut = async () => {
     await signOut();
     router.push("/");
@@ -307,22 +331,24 @@ export default function AccountPage() {
                 <Button
                   type="button"
                   variant="glass"
-                  onClick={() => setPortalOpen((p) => !p)}
+                  disabled={openingPortal}
+                  onClick={() => void handleOpenBillingPortal()}
                 >
-                  <CreditCard className="size-4" />
+                  {openingPortal ? (
+                    <Loader2 className="size-4 animate-spin" />
+                  ) : (
+                    <CreditCard className="size-4" />
+                  )}
                   Manage Billing
                   <ExternalLink className="size-3.5" />
                 </Button>
 
-                {portalOpen && (
-                  <div className="space-y-2 rounded-xl border border-border bg-background/70 p-4 text-xs text-muted-foreground">
-                    <p className="font-medium text-foreground">
-                      Polar Customer Portal
-                    </p>
-                    <p>
-                      Connect your Polar keys in <code>.env</code> to redirect
-                      directly to your hosted Polar portal session.
-                    </p>
+                {portalNotice && (
+                  <div
+                    role="status"
+                    className="rounded-xl border border-border bg-background/70 p-4 text-xs text-muted-foreground"
+                  >
+                    {portalNotice}
                   </div>
                 )}
               </CardContent>

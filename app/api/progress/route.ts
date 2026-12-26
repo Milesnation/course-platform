@@ -3,12 +3,28 @@ import { and, eq, sql } from "drizzle-orm";
 import { db } from "@/db";
 import { courses, lessonProgress, lessons } from "@/db/schema";
 import { getAuthenticatedProfile } from "@/lib/auth/server";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
   try {
     const profile = await getAuthenticatedProfile();
     if (!profile) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const rate = checkRateLimit({
+      key: `progress:${profile.id}:${getClientIp(request)}`,
+      limit: 60,
+      windowMs: 60_000,
+    });
+    if (!rate.allowed) {
+      return NextResponse.json(
+        { error: "Too many progress updates. Slow down." },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rate.retryAfterSeconds) },
+        }
+      );
     }
 
     const body = (await request.json()) as {

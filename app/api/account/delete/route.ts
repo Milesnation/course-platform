@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import * as Sentry from "@sentry/nextjs";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { entitlements, userProfiles } from "@/db/schema";
@@ -158,6 +159,13 @@ export async function DELETE(request: Request) {
           polarToken
         );
         if (!cancellation.ok) {
+          Sentry.captureMessage("Polar subscription cancellation failed during account deletion", {
+            level: "error",
+            tags: {
+              area: "account_deletion_polar",
+              httpStatus: String(cancellation.status),
+            },
+          });
           console.error(
             "Failed to cancel Polar subscription before account deletion:",
             {

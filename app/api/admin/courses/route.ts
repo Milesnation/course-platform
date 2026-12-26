@@ -1,40 +1,27 @@
 import { NextResponse } from "next/server";
+import { unstable_rethrow } from "next/navigation";
 import { db } from "@/db";
 import { courses } from "@/db/schema";
 import {
   generateUniqueCourseSlug,
-  listAdminCoursesSummary,
+  listAdminCoursesFromDb,
+  normalizeLevel,
 } from "@/lib/admin-courses";
-import { getAuthenticatedProfile } from "@/lib/auth/server";
-import { PUBLIC_COURSES } from "@/lib/catalog-public";
+import { requireAdminApi } from "@/lib/auth/admin-api";
+import { invalidateCourseCatalogCache } from "@/lib/cache-invalidation";
+import { resolvePublicMediaUrl } from "@/lib/imagekit";
 
-async function requireAdminApi() {
-  const profile = await getAuthenticatedProfile();
-  if (!profile) {
-    return {
-      ok: false as const,
-      response: NextResponse.json({ error: "Unauthorized" }, { status: 401 }),
-    };
-  }
-  if (profile.role !== "admin") {
-    return {
-      ok: false as const,
-      response: NextResponse.json({ error: "Forbidden" }, { status: 403 }),
-    };
-  }
-  return { ok: true as const, profile };
-}
+const VALID_STATUSES = new Set(["draft", "published", "archived"]);
 
 export async function GET() {
   try {
     const authResult = await requireAdminApi();
     if (!authResult.ok) return authResult.response;
 
-    const { customDbCourses } = await listAdminCoursesSummary();
-    return NextResponse.json({
-      courses: [...customDbCourses, ...PUBLIC_COURSES],
-    });
+    const courseList = await listAdminCoursesFromDb();
+    return NextResponse.json({ courses: courseList });
   } catch (error) {
+    unstable_rethrow(error);
     console.error("GET /api/admin/courses failed:", error);
     return NextResponse.json(
       { error: "Failed to load admin courses." },
@@ -48,9 +35,17 @@ export async function POST(request: Request) {
     const authResult = await requireAdminApi();
     if (!authResult.ok) return authResult.response;
 
-    const body = (await request.json()) as { title?: unknown };
-    const title = typeof body.title === "string" ? body.title.trim() : "";
+    const body = (await request.json().catch(() => ({}))) as {
+      title?: unknown;
+      subtitle?: unknown;
+      description?: unknown;
+      level?: unknown;
+      priceCents?: unknown;
+      thumbnailPath?: unknown;
+      status?: unknown;
+    };
 
+    const title = typeof body.title === "string" ? body.title.trim() : "";
     if (title.length < 2 || title.length > 140) {
       return NextResponse.json(
         { error: "Course title must be between 2 and 140 characters." },
@@ -58,10 +53,37 @@ export async function POST(request: Request) {
       );
     }
 
-    const slug = await generateUniqueCourseSlug(title);
     const subtitle =
-      "Draft course subtitle — click Edit to add sections and lessons.";
-    const description = "Draft course description.";
+      typeof body.subtitle === "string" && body.subtitle.trim().length > 0
+        ? body.subtitle.trim().slice(0, 220)
+        : "Short course hook — edit in the course studio.";
+
+    const description =
+      typeof body.description === "string" && body.description.trim().length > 0
+        ? body.description.trim()
+        : "Draft course description. Add what students will build and master.";
+
+    const level = normalizeLevel(
+      typeof body.level === "string" ? body.level : undefined
+    );
+
+    const priceCents =
+      typeof body.priceCents === "number" && Number.isFinite(body.priceCents)
+        ? Math.max(0, Math.round(body.priceCents))
+        : 2500;
+
+    const thumbnailPath =
+      typeof body.thumbnailPath === "string" &&
+      body.thumbnailPath.trim().length > 0
+        ? body.thumbnailPath.trim()
+        : "/images/course-fullstack.jpg";
+
+    const status =
+      typeof body.status === "string" && VALID_STATUSES.has(body.status)
+        ? (body.status as "draft" | "published" | "archived")
+        : "draft";
+
+    const slug = await generateUniqueCourseSlug(title);
 
     const [inserted] = await db
       .insert(courses)
@@ -70,16 +92,18 @@ export async function POST(request: Request) {
         title,
         subtitle,
         description,
-        level: "Intermediate",
-        thumbnailPath: "/images/course-fullstack.jpg",
-        previewVideoPath: "youtube:Sklc_fQBmcs",
-        previewVideoStatus: "ready",
-        priceCents: 2500,
+        level,
+        thumbnailPath,
+        previewVideoPath: null,
+        previewVideoStatus: "none",
+        priceCents,
         polarProductId: null,
-        status: "draft",
+        status,
         sortOrder: 0,
       })
       .returning();
+
+    invalidateCourseCatalogCache(inserted.slug);
 
     return NextResponse.json(
       {
@@ -87,19 +111,15 @@ export async function POST(request: Request) {
           id: inserted.id,
           slug: inserted.slug,
           title: inserted.title,
-          subtitle: inserted.subtitle ?? subtitle,
-          description: inserted.description,
-          thumbnail: inserted.thumbnailPath ?? "/images/course-fullstack.jpg",
-          trailerYoutubeId: "Sklc_fQBmcs",
+          subtitle: inserted.subtitle ?? "",
+          level: normalizeLevel(inserted.level),
+          thumbnailUrl: resolvePublicMediaUrl(inserted.thumbnailPath),
           priceCents: inserted.priceCents,
-          polarProductId: inserted.polarProductId ?? "",
           status: inserted.status,
-          level: "Intermediate" as const,
-          category: "Web Development",
-          topics: ["web-dev" as const],
-          updatedAt: "Just now",
+          sectionCount: 0,
+          lessonCount: 0,
           ordersCount: 0,
-          sections: [],
+          updatedAt: inserted.updatedAt.toISOString(),
         },
       },
       { status: 201 }
@@ -107,7 +127,7 @@ export async function POST(request: Request) {
   } catch (error) {
     console.error("POST /api/admin/courses failed:", error);
     return NextResponse.json(
-      { error: "Failed to create draft course." },
+      { error: "Failed to create course." },
       { status: 500 }
     );
   }

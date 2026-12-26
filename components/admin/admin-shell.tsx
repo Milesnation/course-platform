@@ -3,7 +3,15 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { BookOpen, ExternalLink, Loader2, LogOut, Shield, Users } from "lucide-react";
+import {
+  BookOpen,
+  ExternalLink,
+  LayoutDashboard,
+  Loader2,
+  LogOut,
+  Shield,
+  Users,
+} from "lucide-react";
 import { useDemoSession } from "@/components/demo-session-provider";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { BrandMark } from "@/components/ui/brand-mark";
@@ -11,8 +19,9 @@ import { UserAvatar } from "@/components/ui/user-avatar";
 import { cn } from "@/lib/utils";
 
 const ADMIN_NAV = [
-  { label: "Courses", href: "/admin/courses", icon: BookOpen },
-  { label: "Users", href: "/admin/users", icon: Users },
+  { label: "Overview", href: "/admin", icon: LayoutDashboard, exact: true },
+  { label: "Courses", href: "/admin/courses", icon: BookOpen, exact: false },
+  { label: "Users", href: "/admin/users", icon: Users, exact: false },
 ];
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
@@ -42,11 +51,16 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </span>
         </div>
 
-        <nav className="flex flex-row items-center justify-between gap-1.5 p-3 lg:flex-1 lg:flex-col lg:items-stretch lg:justify-start">
+        <nav
+          aria-label="Admin navigation"
+          className="flex flex-row items-center justify-between gap-1.5 p-3 lg:flex-1 lg:flex-col lg:items-stretch lg:justify-start"
+        >
           <div className="flex flex-row gap-1.5 lg:flex-col">
             {ADMIN_NAV.map((item) => {
               const Icon = item.icon;
-              const active = pathname.startsWith(item.href);
+              const active = item.exact
+                ? pathname === item.href
+                : pathname.startsWith(item.href);
               return (
                 <Link
                   key={item.href}

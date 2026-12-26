@@ -1,6 +1,12 @@
 import * as React from "react";
+import type { Metadata } from "next";
 import { Loader2 } from "lucide-react";
 import { requireAdmin } from "@/lib/auth/server";
+
+export const metadata: Metadata = {
+  title: "Admin Studio",
+  robots: { index: false, follow: false },
+};
 
 async function AdminGuard({ children }: { children: React.ReactNode }) {
   await requireAdmin();

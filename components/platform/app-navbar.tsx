@@ -39,7 +39,7 @@ export function AppNavbar() {
   const navLinks = !user
     ? PUBLIC_LINKS
     : isAdmin
-      ? [...STUDENT_LINKS, { label: "Admin", href: "/admin/courses" }]
+      ? [...STUDENT_LINKS, { label: "Admin", href: "/admin" }]
       : STUDENT_LINKS;
 
   return (

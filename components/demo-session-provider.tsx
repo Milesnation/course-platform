@@ -56,7 +56,11 @@ interface DemoSessionContextValue {
   ownedSingleSlugs: string[];
   grantSingleCourse: (slug: string) => void;
   completedLessonIds: string[];
-  toggleLessonComplete: (lessonId: string) => Promise<void>;
+  completedLessonSlugs: string[];
+  toggleLessonComplete: (
+    lessonId: string,
+    coords?: { courseSlug: string; lessonSlug: string }
+  ) => Promise<void>;
   markLessonComplete: (lessonId: string) => Promise<void>;
   watchedCourseSlugs: string[];
   preferredTopics: TopicId[];
@@ -149,6 +153,9 @@ export function DemoSessionProvider({
   const [completedLessonIds, setCompletedLessonIds] = React.useState<string[]>(
     []
   );
+  const [completedLessonSlugs, setCompletedLessonSlugs] = React.useState<
+    string[]
+  >([]);
   const [watchedCourseSlugs, setWatchedCourseSlugs] = React.useState<string[]>(
     []
   );
@@ -164,15 +171,23 @@ export function DemoSessionProvider({
 
   const preferredTopicsRef = React.useRef<TopicId[]>(preferredTopics);
   const completedLessonIdsRef = React.useRef<string[]>(completedLessonIds);
+  const completedLessonSlugsRef = React.useRef<string[]>(completedLessonSlugs);
   const watchedCourseSlugsRef = React.useRef<string[]>(watchedCourseSlugs);
   const lastWatchedRef = React.useRef(lastWatched);
 
   React.useEffect(() => {
     preferredTopicsRef.current = preferredTopics;
     completedLessonIdsRef.current = completedLessonIds;
+    completedLessonSlugsRef.current = completedLessonSlugs;
     watchedCourseSlugsRef.current = watchedCourseSlugs;
     lastWatchedRef.current = lastWatched;
-  }, [preferredTopics, completedLessonIds, watchedCourseSlugs, lastWatched]);
+  }, [
+    preferredTopics,
+    completedLessonIds,
+    completedLessonSlugs,
+    watchedCourseSlugs,
+    lastWatched,
+  ]);
 
   const inFlightTogglesRef = React.useRef<Set<string>>(new Set());
   const uncertainToggleLessonsRef = React.useRef<Set<string>>(new Set());
@@ -186,6 +201,7 @@ export function DemoSessionProvider({
     setPreviewOverride(null);
     setOwnedSingleSlugs([]);
     setCompletedLessonIds([]);
+    setCompletedLessonSlugs([]);
     setWatchedCourseSlugs([]);
     setPreferredTopics([]);
     setLastWatchedState(null);
@@ -221,6 +237,7 @@ export function DemoSessionProvider({
 
         setOwnedSingleSlugs(ent?.ownedCourseSlugs ?? []);
         setCompletedLessonIds(mapSlugsToLessonIds(data.completedLessonSlugs));
+        setCompletedLessonSlugs(data.completedLessonSlugs ?? []);
         setWatchedCourseSlugs(data.watchedCourseSlugs ?? []);
         setPreferredTopics(data.preferredTopics ?? []);
 
@@ -378,17 +395,29 @@ export function DemoSessionProvider({
   );
 
   const toggleLessonComplete = React.useCallback(
-    async (lessonId: string) => {
+    async (
+      lessonId: string,
+      explicitCoords?: { courseSlug: string; lessonSlug: string }
+    ) => {
+      const coords = explicitCoords ?? LESSON_ID_TO_COORDS.get(lessonId);
+      const lessonSlug = coords?.lessonSlug;
+
       if (!resolvedUser) {
         setCompletedLessonIds((prev) =>
           prev.includes(lessonId)
             ? prev.filter((id) => id !== lessonId)
             : [...prev, lessonId]
         );
+        if (lessonSlug) {
+          setCompletedLessonSlugs((prev) =>
+            prev.includes(lessonSlug)
+              ? prev.filter((s) => s !== lessonSlug)
+              : [...prev, lessonSlug]
+          );
+        }
         return;
       }
 
-      const coords = LESSON_ID_TO_COORDS.get(lessonId);
       if (!coords) return;
       if (inFlightTogglesRef.current.has(lessonId)) return;
 
@@ -396,7 +425,10 @@ export function DemoSessionProvider({
       setPendingSaveCount((c) => c + 1);
       setSaveError(null);
 
-      const desiredCompleted = !completedLessonIdsRef.current.includes(lessonId);
+      const currentlyDone =
+        completedLessonIdsRef.current.includes(lessonId) ||
+        (lessonSlug ? completedLessonSlugsRef.current.includes(lessonSlug) : false);
+      const desiredCompleted = !currentlyDone;
 
       try {
         // Before retrying a non-idempotent toggle after an uncertain outcome,
@@ -410,21 +442,31 @@ export function DemoSessionProvider({
             return;
           }
           uncertainToggleLessonsRef.current.delete(lessonId);
-          const serverCompleted = mapSlugsToLessonIds(
-            synced.completedLessonSlugs
-          ).includes(lessonId);
+          const serverCompleted =
+            (synced.completedLessonSlugs ?? []).includes(coords.lessonSlug) ||
+            mapSlugsToLessonIds(synced.completedLessonSlugs).includes(lessonId);
           if (serverCompleted === desiredCompleted) {
             return;
           }
         }
 
         const previousCompleted = completedLessonIdsRef.current;
+        const previousSlugs = completedLessonSlugsRef.current;
         const previousWatched = watchedCourseSlugsRef.current;
 
-        const nextCompleted = previousCompleted.includes(lessonId)
-          ? previousCompleted.filter((id) => id !== lessonId)
-          : [...previousCompleted, lessonId];
+        const nextCompleted = desiredCompleted
+          ? previousCompleted.includes(lessonId)
+            ? previousCompleted
+            : [...previousCompleted, lessonId]
+          : previousCompleted.filter((id) => id !== lessonId);
+        const nextSlugs = desiredCompleted
+          ? previousSlugs.includes(coords.lessonSlug)
+            ? previousSlugs
+            : [...previousSlugs, coords.lessonSlug]
+          : previousSlugs.filter((s) => s !== coords.lessonSlug);
+
         setCompletedLessonIds(nextCompleted);
+        setCompletedLessonSlugs(nextSlugs);
         setWatchedCourseSlugs([
           coords.courseSlug,
           ...previousWatched.filter((s) => s !== coords.courseSlug),
@@ -452,10 +494,12 @@ export function DemoSessionProvider({
               uncertainToggleLessonsRef.current.delete(lessonId);
             } else {
               setCompletedLessonIds(previousCompleted);
+              setCompletedLessonSlugs(previousSlugs);
               setWatchedCourseSlugs(previousWatched);
             }
           } else {
             setCompletedLessonIds(previousCompleted);
+            setCompletedLessonSlugs(previousSlugs);
             setWatchedCourseSlugs(previousWatched);
           }
           setSaveError(message);
@@ -471,6 +515,13 @@ export function DemoSessionProvider({
                 : [...prev, lessonId]
               : prev.filter((id) => id !== lessonId)
           );
+          setCompletedLessonSlugs((prev) =>
+            data.completed
+              ? prev.includes(coords.lessonSlug)
+                ? prev
+                : [...prev, coords.lessonSlug]
+              : prev.filter((s) => s !== coords.lessonSlug)
+          );
         }
       } catch {
         uncertainToggleLessonsRef.current.add(lessonId);
@@ -484,6 +535,13 @@ export function DemoSessionProvider({
               : prev.includes(lessonId)
                 ? prev
                 : [...prev, lessonId]
+          );
+          setCompletedLessonSlugs((prev) =>
+            desiredCompleted
+              ? prev.filter((s) => s !== coords.lessonSlug)
+              : prev.includes(coords.lessonSlug)
+                ? prev
+                : [...prev, coords.lessonSlug]
           );
         }
         setSaveError(
@@ -668,6 +726,7 @@ export function DemoSessionProvider({
       ownedSingleSlugs,
       grantSingleCourse,
       completedLessonIds,
+      completedLessonSlugs,
       toggleLessonComplete,
       markLessonComplete,
       watchedCourseSlugs,
@@ -692,6 +751,7 @@ export function DemoSessionProvider({
       ownedSingleSlugs,
       grantSingleCourse,
       completedLessonIds,
+      completedLessonSlugs,
       toggleLessonComplete,
       markLessonComplete,
       watchedCourseSlugs,

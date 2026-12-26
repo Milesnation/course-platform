@@ -20,10 +20,12 @@ import {
   X,
 } from "lucide-react";
 import { useDemoSession } from "@/components/demo-session-provider";
+import { CheckoutButton } from "@/components/platform/checkout-button";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { BrandMark } from "@/components/ui/brand-mark";
 import { Button, buttonVariants } from "@/components/ui/button";
+import { MarkdownRenderer } from "@/components/ui/markdown-renderer";
 import { Progress } from "@/components/ui/progress";
 import { UserMenu } from "@/components/ui/user-menu";
 import { formatUsd } from "@/config/site";
@@ -99,6 +101,7 @@ export function LessonPlayerShell({ course, lesson }: LessonPlayerShellProps) {
     setAccessMode,
     ownedSingleSlugs,
     completedLessonIds,
+    completedLessonSlugs,
     toggleLessonComplete,
     setLastWatched,
     isSaving,
@@ -120,6 +123,14 @@ export function LessonPlayerShell({ course, lesson }: LessonPlayerShellProps) {
     null
   );
   const [downloadError, setDownloadError] = React.useState<string | null>(null);
+  const [checkoutError, setCheckoutError] = React.useState<string | null>(null);
+
+  const videoRef = React.useRef<HTMLVideoElement | null>(null);
+  const lastSavedSecondRef = React.useRef<number>(
+    lesson.initialWatchedSeconds ?? 0
+  );
+  const lastSyncTimestampRef = React.useRef<number>(0);
+  const autoCompletedRef = React.useRef<boolean>(false);
 
   const flatLessons = React.useMemo(
     () => getAllLessonsForCourse(course),
@@ -142,24 +153,150 @@ export function LessonPlayerShell({ course, lesson }: LessonPlayerShellProps) {
       ? canAccessLessonMock(accessMode, course.slug, lesson, ownedSingleSlugs)
       : true);
 
-  const isCompleted = completedLessonIds.includes(lesson.id);
-  const completedCount = flatLessons.filter((l) =>
-    completedLessonIds.includes(l.id)
-  ).length;
+  const isLessonDone = React.useCallback(
+    (item: { id: string; slug: string }) =>
+      completedLessonIds.includes(item.id) ||
+      completedLessonSlugs.includes(item.slug),
+    [completedLessonIds, completedLessonSlugs]
+  );
+
+  const isCompleted = isLessonDone(lesson);
+  const completedCount = flatLessons.filter((l) => isLessonDone(l)).length;
   const progressPct =
     flatLessons.length > 0
       ? Math.round((completedCount / flatLessons.length) * 100)
       : 0;
 
   React.useEffect(() => {
-    if (!hasAccess) return;
-    void setLastWatched({
-      courseSlug: course.slug,
-      lessonSlug: lesson.slug,
-      timestampLabel: "04:15",
-      watchedSeconds: 255,
-    });
-  }, [course.slug, lesson.slug, hasAccess, setLastWatched]);
+    lastSavedSecondRef.current = lesson.initialWatchedSeconds ?? 0;
+    lastSyncTimestampRef.current = 0;
+    autoCompletedRef.current = isCompleted;
+  }, [lesson.id, lesson.initialWatchedSeconds, isCompleted]);
+
+  const formatClock = React.useCallback((sec: number) => {
+    const safe = Math.max(0, Math.round(sec));
+    const m = Math.floor(safe / 60);
+    const s = safe % 60;
+    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }, []);
+
+  const persistPlaybackProgress = React.useCallback(
+    (seconds: number, forceComplete = false) => {
+      if (!hasAccess || !user) return;
+      const rounded = Math.max(0, Math.round(seconds));
+      lastSavedSecondRef.current = rounded;
+      lastSyncTimestampRef.current = Date.now();
+      void setLastWatched({
+        courseSlug: course.slug,
+        lessonSlug: lesson.slug,
+        timestampLabel: formatClock(rounded),
+        watchedSeconds: rounded,
+      });
+      if (forceComplete && !autoCompletedRef.current && !isCompleted) {
+        autoCompletedRef.current = true;
+        void toggleLessonComplete(lesson.id, {
+          courseSlug: course.slug,
+          lessonSlug: lesson.slug,
+        });
+      }
+    },
+    [
+      hasAccess,
+      user,
+      course.slug,
+      lesson.id,
+      lesson.slug,
+      isCompleted,
+      setLastWatched,
+      toggleLessonComplete,
+      formatClock,
+    ]
+  );
+
+  // Flush playback position via sendBeacon when user hides/leaves the tab
+  React.useEffect(() => {
+    if (!hasAccess || !user) return;
+
+    const flushWithBeacon = () => {
+      const video = videoRef.current;
+      if (!video || !Number.isFinite(video.currentTime)) return;
+      const seconds = Math.max(0, Math.round(video.currentTime));
+      if (Math.abs(seconds - lastSavedSecondRef.current) < 2) return;
+      lastSavedSecondRef.current = seconds;
+      const payload = JSON.stringify({
+        courseSlug: course.slug,
+        lessonSlug: lesson.slug,
+        watchedSeconds: seconds,
+      });
+      if (typeof navigator !== "undefined" && navigator.sendBeacon) {
+        const blob = new Blob([payload], { type: "application/json" });
+        navigator.sendBeacon("/api/progress", blob);
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "hidden") {
+        flushWithBeacon();
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    window.addEventListener("pagehide", flushWithBeacon);
+    return () => {
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      window.removeEventListener("pagehide", flushWithBeacon);
+    };
+  }, [hasAccess, user, course.slug, lesson.slug]);
+
+  const handleVideoLoadedMetadata = (
+    e: React.SyntheticEvent<HTMLVideoElement>
+  ) => {
+    const video = e.currentTarget;
+    const resumeAt = lesson.initialWatchedSeconds ?? 0;
+    const duration = Number.isFinite(video.duration) ? video.duration : 0;
+    if (resumeAt > 2 && (duration === 0 || resumeAt < duration * 0.95)) {
+      video.currentTime = resumeAt;
+    }
+  };
+
+  const handleVideoTimeUpdate = (e: React.SyntheticEvent<HTMLVideoElement>) => {
+    const video = e.currentTarget;
+    if (!Number.isFinite(video.currentTime)) return;
+    const currentTime = video.currentTime;
+    const duration =
+      Number.isFinite(video.duration) && video.duration > 0
+        ? video.duration
+        : lesson.durationSeconds;
+
+    const reached90Pct =
+      duration > 0 && currentTime / duration >= 0.9 && !autoCompletedRef.current;
+
+    const now = Date.now();
+    if (reached90Pct) {
+      persistPlaybackProgress(currentTime, true);
+    } else if (
+      now - lastSyncTimestampRef.current >= 10_000 &&
+      Math.abs(currentTime - lastSavedSecondRef.current) >= 3
+    ) {
+      persistPlaybackProgress(currentTime, false);
+    }
+  };
+
+  const handleVideoPause = (e: React.SyntheticEvent<HTMLVideoElement>) => {
+    const video = e.currentTarget;
+    if (!Number.isFinite(video.currentTime)) return;
+    if (Math.abs(video.currentTime - lastSavedSecondRef.current) >= 2) {
+      persistPlaybackProgress(video.currentTime, false);
+    }
+  };
+
+  const handleVideoEnded = (e: React.SyntheticEvent<HTMLVideoElement>) => {
+    const video = e.currentTarget;
+    const finalSeconds = Number.isFinite(video.duration)
+      ? video.duration
+      : video.currentTime;
+    persistPlaybackProgress(finalSeconds, true);
+  };
 
   const searchResults = React.useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -252,7 +389,7 @@ export function LessonPlayerShell({ course, lesson }: LessonPlayerShellProps) {
         {course.sections.map((section) => {
           const isOpen = openSections.includes(section.id);
           const sectionCompleted = section.lessons.filter((l) =>
-            completedLessonIds.includes(l.id)
+            isLessonDone(l)
           ).length;
 
           return (
@@ -282,7 +419,7 @@ export function LessonPlayerShell({ course, lesson }: LessonPlayerShellProps) {
                   {section.lessons.map((item) => {
                     const meta = flatLessons.find((f) => f.id === item.id);
                     const isActive = item.id === lesson.id;
-                    const itemDone = completedLessonIds.includes(item.id);
+                    const itemDone = isLessonDone(item);
                     const itemAccessible = canAccessLessonMock(
                       accessMode,
                       course.slug,
@@ -522,9 +659,35 @@ export function LessonPlayerShell({ course, lesson }: LessonPlayerShellProps) {
 
         {/* Center Column — Video Player + Lesson Details + Overview/Resources Tabs */}
         <main className="min-w-0 p-4 sm:p-6 lg:p-8">
-          {/* 16:9 YouTube Player or Paywall */}
+          {/* 16:9 ImageKit Signed Video, YouTube Player, Processing Placeholder, or Paywall */}
           <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-border bg-[#030612] shadow-lg">
-            {hasAccess && lesson.youtubeId ? (
+            {hasAccess && lesson.videoStatus === "processing" ? (
+              <div className="flex h-full w-full flex-col items-center justify-center gap-2.5 p-6 text-center text-sm text-muted-foreground">
+                <Loader2 className="size-8 animate-spin text-primary" />
+                <p className="font-medium text-foreground">
+                  Video is being processed — check back shortly
+                </p>
+                <p className="max-w-sm text-xs text-muted-foreground">
+                  Adaptive streaming renditions are encoding on ImageKit. You
+                  can read the written notes and download resources below in the
+                  meantime.
+                </p>
+              </div>
+            ) : hasAccess && lesson.signedVideoUrl ? (
+              <video
+                ref={videoRef}
+                key={lesson.signedVideoUrl}
+                src={lesson.signedVideoUrl}
+                poster={course.thumbnail}
+                controls
+                playsInline
+                onLoadedMetadata={handleVideoLoadedMetadata}
+                onTimeUpdate={handleVideoTimeUpdate}
+                onPause={handleVideoPause}
+                onEnded={handleVideoEnded}
+                className="absolute inset-0 h-full w-full bg-black object-contain"
+              />
+            ) : hasAccess && lesson.youtubeId ? (
               <iframe
                 key={lesson.youtubeId}
                 src={`https://www.youtube-nocookie.com/embed/${lesson.youtubeId}?rel=0&modestbranding=1`}
@@ -533,6 +696,17 @@ export function LessonPlayerShell({ course, lesson }: LessonPlayerShellProps) {
                 allowFullScreen
                 className="absolute inset-0 h-full w-full"
               />
+            ) : hasAccess ? (
+              <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-6 text-center text-sm text-muted-foreground">
+                <PlayCircle className="size-8 text-primary opacity-75" />
+                <p className="font-medium text-foreground">
+                  Video is being prepared
+                </p>
+                <p className="max-w-sm text-xs text-muted-foreground">
+                  This lesson does not have a published video yet. Check the
+                  written notes and resources below.
+                </p>
+              </div>
             ) : (
               <div className="relative flex h-full w-full flex-col items-center justify-center p-6 text-center">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -552,15 +726,25 @@ export function LessonPlayerShell({ course, lesson }: LessonPlayerShellProps) {
                     Buy {course.title} for {formatUsd(course.priceCents)}, or
                     unlock the entire catalog with Monthly or Lifetime access.
                   </p>
+                  {checkoutError && (
+                    <p
+                      role="alert"
+                      className="mt-3 text-xs font-medium text-destructive"
+                    >
+                      {checkoutError}
+                    </p>
+                  )}
                   <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
-                    <Link
-                      href={`/checkout/success?plan=course&course=${course.slug}`}
-                      className={cn(
-                        buttonVariants({ variant: "luminous", size: "default" })
-                      )}
+                    <CheckoutButton
+                      plan="course"
+                      courseId={course.id}
+                      courseSlug={course.slug}
+                      variant="luminous"
+                      size="default"
+                      onError={setCheckoutError}
                     >
                       Buy Course — {formatUsd(course.priceCents)}
-                    </Link>
+                    </CheckoutButton>
                     <Link
                       href={`/courses/${course.slug}`}
                       className={cn(
@@ -624,7 +808,12 @@ export function LessonPlayerShell({ course, lesson }: LessonPlayerShellProps) {
                   type="button"
                   variant={isCompleted ? "secondary" : "luminous"}
                   disabled={isSaving}
-                  onClick={() => void toggleLessonComplete(lesson.id)}
+                  onClick={() =>
+                    void toggleLessonComplete(lesson.id, {
+                      courseSlug: course.slug,
+                      lessonSlug: lesson.slug,
+                    })
+                  }
                   className={cn(
                     isCompleted && "border-success/35 text-success"
                   )}
@@ -729,13 +918,11 @@ export function LessonPlayerShell({ course, lesson }: LessonPlayerShellProps) {
               )}
 
               {lesson.markdownNotes && (
-                <div className="max-w-[68ch] space-y-4">
+                <div className="max-w-[72ch] space-y-4">
                   <h2 className="text-base font-semibold text-foreground">
                     Lesson notes
                   </h2>
-                  <p className="text-sm leading-7 text-foreground/90">
-                    {lesson.markdownNotes}
-                  </p>
+                  <MarkdownRenderer content={lesson.markdownNotes} />
 
                   {lesson.codeSnippet && (
                     <div className="overflow-hidden rounded-xl border border-border bg-card">

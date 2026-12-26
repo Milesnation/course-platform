@@ -2,26 +2,41 @@ import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { courses } from "@/db/schema";
-import { deleteAdminCourseById, isUuid } from "@/lib/admin-courses";
-import { getAuthenticatedProfile } from "@/lib/auth/server";
+import {
+  deleteAdminCourseById,
+  generateUniqueCourseSlug,
+  getAdminCourseDetailById,
+  isUuid,
+  normalizeLevel,
+} from "@/lib/admin-courses";
+import { requireAdminApi } from "@/lib/auth/admin-api";
+import { invalidateCourseCatalogCache } from "@/lib/cache-invalidation";
 
 const VALID_STATUSES = new Set(["draft", "published", "archived"]);
+const VALID_VIDEO_STATUSES = new Set(["none", "processing", "ready", "failed"]);
 
-async function requireAdminApi() {
-  const profile = await getAuthenticatedProfile();
-  if (!profile) {
-    return {
-      ok: false as const,
-      response: NextResponse.json({ error: "Unauthorized" }, { status: 401 }),
-    };
+export async function GET(
+  _request: Request,
+  { params }: { params: Promise<{ courseId: string }> }
+) {
+  try {
+    const authResult = await requireAdminApi();
+    if (!authResult.ok) return authResult.response;
+
+    const { courseId } = await params;
+    const course = await getAdminCourseDetailById(courseId);
+    if (!course) {
+      return NextResponse.json({ error: "Course not found." }, { status: 404 });
+    }
+
+    return NextResponse.json({ course });
+  } catch (error) {
+    console.error("GET /api/admin/courses/[courseId] failed:", error);
+    return NextResponse.json(
+      { error: "Failed to load course details." },
+      { status: 500 }
+    );
   }
-  if (profile.role !== "admin") {
-    return {
-      ok: false as const,
-      response: NextResponse.json({ error: "Forbidden" }, { status: 403 }),
-    };
-  }
-  return { ok: true as const, profile };
 }
 
 export async function PATCH(
@@ -34,15 +49,24 @@ export async function PATCH(
 
     const { courseId } = await params;
     if (!isUuid(courseId)) {
-      return NextResponse.json({ error: "Invalid course ID." }, { status: 400 });
+      return NextResponse.json(
+        { error: "Invalid course ID." },
+        { status: 400 }
+      );
     }
 
-    const body = (await request.json()) as {
+    const body = (await request.json().catch(() => ({}))) as {
       title?: unknown;
+      slug?: unknown;
+      subtitle?: unknown;
       description?: unknown;
+      level?: unknown;
       status?: unknown;
       priceCents?: unknown;
       polarProductId?: unknown;
+      thumbnailPath?: unknown;
+      previewVideoPath?: unknown;
+      previewVideoStatus?: unknown;
     };
 
     const updates: Partial<typeof courses.$inferInsert> = {
@@ -60,8 +84,20 @@ export async function PATCH(
       updates.title = trimmed;
     }
 
+    if (typeof body.slug === "string" && body.slug.trim().length > 0) {
+      updates.slug = await generateUniqueCourseSlug(body.slug, courseId);
+    }
+
+    if (typeof body.subtitle === "string") {
+      updates.subtitle = body.subtitle.trim().slice(0, 220) || null;
+    }
+
     if (typeof body.description === "string") {
       updates.description = body.description.trim();
+    }
+
+    if (typeof body.level === "string") {
+      updates.level = normalizeLevel(body.level);
     }
 
     if (typeof body.status === "string") {
@@ -74,7 +110,10 @@ export async function PATCH(
       updates.status = body.status as "draft" | "published" | "archived";
     }
 
-    if (typeof body.priceCents === "number" && Number.isFinite(body.priceCents)) {
+    if (
+      typeof body.priceCents === "number" &&
+      Number.isFinite(body.priceCents)
+    ) {
       updates.priceCents = Math.max(0, Math.round(body.priceCents));
     }
 
@@ -83,17 +122,50 @@ export async function PATCH(
       updates.polarProductId = trimmed.length > 0 ? trimmed : null;
     }
 
+    if (body.thumbnailPath === null) {
+      updates.thumbnailPath = null;
+    } else if (typeof body.thumbnailPath === "string") {
+      const trimmed = body.thumbnailPath.trim();
+      updates.thumbnailPath = trimmed.length > 0 ? trimmed : null;
+    }
+
+    if (body.previewVideoPath === null) {
+      updates.previewVideoPath = null;
+      updates.previewVideoStatus = "none";
+    } else if (typeof body.previewVideoPath === "string") {
+      const trimmed = body.previewVideoPath.trim();
+      updates.previewVideoPath = trimmed.length > 0 ? trimmed : null;
+      if (trimmed.length === 0) {
+        updates.previewVideoStatus = "none";
+      } else if (body.previewVideoStatus === undefined) {
+        updates.previewVideoStatus = "ready";
+      }
+    }
+
+    if (
+      typeof body.previewVideoStatus === "string" &&
+      VALID_VIDEO_STATUSES.has(body.previewVideoStatus)
+    ) {
+      updates.previewVideoStatus = body.previewVideoStatus as
+        | "none"
+        | "processing"
+        | "ready"
+        | "failed";
+    }
+
     const [updated] = await db
       .update(courses)
       .set(updates)
       .where(eq(courses.id, courseId))
-      .returning();
+      .returning({ id: courses.id });
 
     if (!updated) {
       return NextResponse.json({ error: "Course not found." }, { status: 404 });
     }
 
-    return NextResponse.json({ ok: true, course: updated });
+    const detail = await getAdminCourseDetailById(courseId);
+    invalidateCourseCatalogCache(detail?.slug);
+    return NextResponse.json({ ok: true, course: detail });
   } catch (error) {
     console.error("PATCH /api/admin/courses/[courseId] failed:", error);
     return NextResponse.json(
@@ -120,6 +192,7 @@ export async function DELETE(
       );
     }
 
+    invalidateCourseCatalogCache();
     return NextResponse.json({ ok: true });
   } catch (error) {
     console.error("DELETE /api/admin/courses/[courseId] failed:", error);

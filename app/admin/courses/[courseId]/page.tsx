@@ -3,15 +3,17 @@ import { Loader2 } from "lucide-react";
 import { notFound } from "next/navigation";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { CourseEditorClient } from "@/components/admin/course-editor-client";
-import { getAdminCourseById } from "@/lib/admin-courses";
+import { getAdminCourseDetailById } from "@/lib/admin-courses";
+import { requireAdmin } from "@/lib/auth/server";
 
 async function AdminCourseDetailContent({
   params,
 }: {
   params: Promise<{ courseId: string }>;
 }) {
+  await requireAdmin();
   const { courseId } = await params;
-  const course = await getAdminCourseById(courseId);
+  const course = await getAdminCourseDetailById(courseId);
   if (!course) notFound();
 
   return <CourseEditorClient initialCourse={course} />;

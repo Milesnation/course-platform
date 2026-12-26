@@ -14,6 +14,7 @@ import {
   PlayCircle,
 } from "lucide-react";
 import { useDemoSession } from "@/components/demo-session-provider";
+import { CheckoutButton } from "@/components/platform/checkout-button";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -29,11 +30,17 @@ import {
 import { cn } from "@/lib/utils";
 
 export function CourseSalesClient({ course }: { course: PublicCourse }) {
-  const { accessMode, ownedSingleSlugs, completedLessonIds } = useDemoSession();
+  const {
+    accessMode,
+    ownedSingleSlugs,
+    completedLessonIds,
+    completedLessonSlugs,
+  } = useDemoSession();
   const [openSections, setOpenSections] = React.useState<string[]>(
     course.sections.map((s) => s.id)
   );
   const [trailerPlaying, setTrailerPlaying] = React.useState(false);
+  const [checkoutError, setCheckoutError] = React.useState<string | null>(null);
 
   const allLessons = getAllLessonsForCourse(course);
   const firstLesson = allLessons[0];
@@ -42,9 +49,9 @@ export function CourseSalesClient({ course }: { course: PublicCourse }) {
     accessMode === "lifetime" ||
     accessMode === "monthly" ||
     accessMode === "admin";
-  const doneCount = allLessons.filter((l) =>
-    completedLessonIds.includes(l.id)
-  ).length;
+  const isLessonDone = (l: { id: string; slug: string }) =>
+    completedLessonIds.includes(l.id) || completedLessonSlugs.includes(l.slug);
+  const doneCount = allLessons.filter(isLessonDone).length;
   const pct =
     allLessons.length > 0
       ? Math.round((doneCount / allLessons.length) * 100)
@@ -93,13 +100,27 @@ export function CourseSalesClient({ course }: { course: PublicCourse }) {
           <div className="mt-8 overflow-hidden rounded-2xl border border-border bg-[#030612]">
             <div className="relative aspect-video w-full">
               {trailerPlaying ? (
-                <iframe
-                  src={`https://www.youtube-nocookie.com/embed/${course.trailerYoutubeId}?autoplay=1&rel=0&modestbranding=1`}
-                  title={`${course.title} trailer`}
-                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                  allowFullScreen
-                  className="absolute inset-0 h-full w-full"
-                />
+                course.trailerVideoUrl ? (
+                  <video
+                    src={course.trailerVideoUrl}
+                    controls
+                    autoPlay
+                    playsInline
+                    className="absolute inset-0 h-full w-full bg-black object-contain"
+                  />
+                ) : course.trailerYoutubeId ? (
+                  <iframe
+                    src={`https://www.youtube-nocookie.com/embed/${course.trailerYoutubeId}?autoplay=1&rel=0&modestbranding=1`}
+                    title={`${course.title} trailer`}
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
+                    allowFullScreen
+                    className="absolute inset-0 h-full w-full"
+                  />
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center text-sm text-muted-foreground">
+                    Preview trailer coming soon.
+                  </div>
+                )
               ) : (
                 <button
                   type="button"
@@ -140,9 +161,7 @@ export function CourseSalesClient({ course }: { course: PublicCourse }) {
             <div className="mt-5 space-y-4">
               {course.sections.map((section) => {
                 const isOpen = openSections.includes(section.id);
-                const sectionDone = section.lessons.filter((l) =>
-                  completedLessonIds.includes(l.id)
-                ).length;
+                const sectionDone = section.lessons.filter(isLessonDone).length;
 
                 return (
                   <div
@@ -182,9 +201,7 @@ export function CourseSalesClient({ course }: { course: PublicCourse }) {
                             lesson,
                             ownedSingleSlugs
                           );
-                          const completed = completedLessonIds.includes(
-                            lesson.id
-                          );
+                          const completed = isLessonDone(lesson);
 
                           return (
                             <Link
@@ -293,6 +310,15 @@ export function CourseSalesClient({ course }: { course: PublicCourse }) {
             </CardHeader>
 
             <CardContent className="space-y-3">
+              {checkoutError && (
+                <div
+                  role="alert"
+                  className="rounded-xl border border-destructive/35 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+                >
+                  {checkoutError}
+                </div>
+              )}
+
               {owned ? (
                 <>
                   {firstLesson && (
@@ -307,57 +333,80 @@ export function CourseSalesClient({ course }: { course: PublicCourse }) {
                     </Link>
                   )}
                   {accessMode === "monthly" && (
-                    <Link
-                      href={`/checkout/success?plan=lifetime`}
-                      className={cn(
-                        buttonVariants({ variant: "glass", size: "default" }),
-                        "w-full"
-                      )}
+                    <CheckoutButton
+                      plan="lifetime"
+                      courseId={course.id}
+                      courseSlug={course.slug}
+                      variant="glass"
+                      size="default"
+                      className="w-full"
+                      onError={setCheckoutError}
                     >
                       Upgrade to Lifetime ($250)
-                    </Link>
+                    </CheckoutButton>
                   )}
                   {!hasAllAccess && (
-                    <Link
-                      href={`/checkout/success?plan=lifetime`}
-                      className={cn(
-                        buttonVariants({ variant: "glass", size: "default" }),
-                        "w-full"
-                      )}
-                    >
-                      Unlock All Courses — $250 Lifetime
-                    </Link>
+                    <>
+                      <CheckoutButton
+                        plan="monthly"
+                        courseId={course.id}
+                        courseSlug={course.slug}
+                        variant="glass"
+                        size="default"
+                        className="w-full"
+                        onError={setCheckoutError}
+                      >
+                        Subscribe Monthly — $50/mo
+                      </CheckoutButton>
+                      <CheckoutButton
+                        plan="lifetime"
+                        courseId={course.id}
+                        courseSlug={course.slug}
+                        variant="outline"
+                        size="default"
+                        className="w-full"
+                        onError={setCheckoutError}
+                      >
+                        Unlock All Courses — $250 Lifetime
+                      </CheckoutButton>
+                    </>
                   )}
                 </>
               ) : (
                 <>
-                  <Link
-                    href={`/checkout/success?plan=course&course=${course.slug}`}
-                    className={cn(
-                      buttonVariants({ variant: "luminous", size: "lg" }),
-                      "w-full"
-                    )}
+                  <CheckoutButton
+                    plan="course"
+                    courseId={course.id}
+                    courseSlug={course.slug}
+                    variant="luminous"
+                    size="lg"
+                    className="w-full"
+                    onError={setCheckoutError}
                   >
                     Buy this Course — {formatUsd(course.priceCents)}
-                  </Link>
-                  <Link
-                    href={`/checkout/success?plan=monthly&course=${course.slug}`}
-                    className={cn(
-                      buttonVariants({ variant: "glass", size: "default" }),
-                      "w-full"
-                    )}
+                  </CheckoutButton>
+                  <CheckoutButton
+                    plan="monthly"
+                    courseId={course.id}
+                    courseSlug={course.slug}
+                    variant="glass"
+                    size="default"
+                    className="w-full"
+                    onError={setCheckoutError}
                   >
                     Subscribe Monthly — $50/mo
-                  </Link>
-                  <Link
-                    href={`/checkout/success?plan=lifetime&course=${course.slug}`}
-                    className={cn(
-                      buttonVariants({ variant: "outline", size: "default" }),
-                      "w-full"
-                    )}
+                  </CheckoutButton>
+                  <CheckoutButton
+                    plan="lifetime"
+                    courseId={course.id}
+                    courseSlug={course.slug}
+                    variant="outline"
+                    size="default"
+                    className="w-full"
+                    onError={setCheckoutError}
                   >
                     Get Lifetime All-Access — $250
-                  </Link>
+                  </CheckoutButton>
                 </>
               )}
 

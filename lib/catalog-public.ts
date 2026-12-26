@@ -90,6 +90,7 @@ export interface PublicCourse {
   description: string;
   thumbnail: string;
   trailerYoutubeId: string;
+  trailerVideoUrl?: string;
   priceCents: number;
   polarProductId: string;
   status: CourseStatus;
@@ -113,7 +114,11 @@ export interface LessonResourceItem {
 export interface LessonPlayerData extends PublicLessonSummary {
   /** Authoritative server-computed access flag; protected fields are omitted when false */
   authorizedOnServer: boolean;
+  /** Stored playback resume timestamp in seconds for the authenticated student */
+  initialWatchedSeconds?: number;
   youtubeId?: string;
+  /** Short-lived signed ImageKit video URL (only serialized when authorizedOnServer is true) */
+  signedVideoUrl?: string;
   whatYouLearn?: string[];
   markdownNotes?: string;
   codeSnippet?: {

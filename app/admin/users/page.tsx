@@ -1,45 +1,90 @@
 "use client";
 
 import * as React from "react";
-import Image from "next/image";
-import { ChevronDown, ExternalLink, Search } from "lucide-react";
+import { ChevronDown, ExternalLink, Loader2, Search } from "lucide-react";
 import { AdminShell } from "@/components/admin/admin-shell";
 import { Badge } from "@/components/ui/badge";
-import { getPublicCourseBySlug } from "@/lib/catalog-public";
-import { MOCK_STUDENTS } from "@/lib/mock-students";
+import { UserAvatar } from "@/components/ui/user-avatar";
+import type { AdminUserDirectoryItem } from "@/lib/admin-courses";
 import { cn } from "@/lib/utils";
 
-const TIERS = ["all", "lifetime", "monthly", "single", "free"] as const;
+const TIERS = ["all", "admin", "lifetime", "monthly", "single", "free"] as const;
 
 export default function AdminUsersPage() {
+  const [users, setUsers] = React.useState<AdminUserDirectoryItem[]>([]);
+  const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState<string | null>(null);
   const [query, setQuery] = React.useState("");
   const [tierFilter, setTierFilter] =
     React.useState<(typeof TIERS)[number]>("all");
-  const [expandedId, setExpandedId] = React.useState<string | null>(
-    MOCK_STUDENTS[1].id
-  );
+  const [expandedId, setExpandedId] = React.useState<string | null>(null);
 
-  const filtered = MOCK_STUDENTS.filter((student) => {
-    const matchesTier = tierFilter === "all" || student.tier === tierFilter;
+  React.useEffect(() => {
+    let active = true;
+    fetch("/api/admin/users", { cache: "no-store" })
+      .then(async (res) => {
+        const data = (await res.json().catch(() => ({}))) as {
+          users?: AdminUserDirectoryItem[];
+          error?: string;
+        };
+        if (!res.ok) {
+          throw new Error(data.error || "Could not load users.");
+        }
+        return data.users ?? [];
+      })
+      .then((list) => {
+        if (!active) return;
+        setUsers(list);
+        if (list[0]) setExpandedId(list[0].id);
+      })
+      .catch((err) => {
+        if (!active) return;
+        setError(
+          err instanceof Error ? err.message : "Failed to load users directory."
+        );
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const filtered = React.useMemo(() => {
     const q = query.trim().toLowerCase();
-    const matchesQuery =
-      !q ||
-      student.name.toLowerCase().includes(q) ||
-      student.email.toLowerCase().includes(q);
-    return matchesTier && matchesQuery;
-  });
+    return users.filter((user) => {
+      const matchesTier = tierFilter === "all" || user.tier === tierFilter;
+      const matchesQuery =
+        !q ||
+        user.displayName.toLowerCase().includes(q) ||
+        user.email.toLowerCase().includes(q);
+      return matchesTier && matchesQuery;
+    });
+  }, [users, tierFilter, query]);
 
   return (
     <AdminShell>
-      <div className="mx-auto max-w-5xl">
+      <div className="mx-auto max-w-6xl">
         <div>
-          <h1 className="text-2xl font-semibold tracking-[-0.025em] text-foreground sm:text-3xl">
+          <h1 className="text-2xl font-semibold tracking-[-0.03em] text-foreground sm:text-3xl">
             Users &amp; entitlements
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
-            Read-only directory of students, active plans, and owned courses.
+            Live directory of registered accounts, active access tiers, and
+            lesson completion counts from Neon Postgres.
           </p>
         </div>
+
+        {error && (
+          <div
+            role="alert"
+            className="mt-5 rounded-xl border border-destructive/35 bg-destructive/10 px-4 py-2.5 text-xs font-medium text-destructive"
+          >
+            {error}
+          </div>
+        )}
 
         {/* Search & Tier Filter */}
         <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -50,6 +95,7 @@ export default function AdminUsersPage() {
             />
             <input
               type="search"
+              aria-label="Search users by name or email"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search by name or email..."
@@ -78,9 +124,13 @@ export default function AdminUsersPage() {
 
         {/* Expandable Student Table */}
         <div className="mt-6 overflow-hidden rounded-2xl border border-border bg-card">
-          {filtered.length === 0 ? (
+          {loading ? (
+            <div className="flex items-center justify-center py-20">
+              <Loader2 className="size-6 animate-spin text-primary" />
+            </div>
+          ) : filtered.length === 0 ? (
             <p className="p-10 text-center text-sm text-muted-foreground">
-              No students match your filter.
+              No users match your filter.
             </p>
           ) : (
             <div className="divide-y divide-border">
@@ -90,22 +140,18 @@ export default function AdminUsersPage() {
                   <div key={student.id}>
                     <button
                       type="button"
+                      aria-expanded={isOpen}
                       onClick={() => setExpandedId(isOpen ? null : student.id)}
                       className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-card-elevated/50 cursor-pointer"
                     >
                       <div className="flex min-w-0 items-center gap-3.5">
-                        <div className="relative size-9 shrink-0 overflow-hidden rounded-full border border-border bg-secondary">
-                          <Image
-                            src={student.avatar}
-                            alt={student.name}
-                            fill
-                            sizes="36px"
-                            className="object-cover"
-                          />
-                        </div>
+                        <UserAvatar
+                          name={student.displayName}
+                          avatarUrl={student.avatarUrl}
+                        />
                         <div className="min-w-0">
                           <p className="truncate text-sm font-medium text-foreground">
-                            {student.name}
+                            {student.displayName}
                           </p>
                           <p className="truncate font-mono text-xs text-muted-foreground">
                             {student.email}
@@ -116,6 +162,7 @@ export default function AdminUsersPage() {
                       <div className="flex items-center gap-3 shrink-0">
                         <Badge
                           variant={
+                            student.tier === "admin" ||
                             student.tier === "lifetime"
                               ? "preview"
                               : student.tier === "monthly"
@@ -130,7 +177,7 @@ export default function AdminUsersPage() {
                           className="text-[11px] capitalize"
                         >
                           {student.tier === "single"
-                            ? `${student.ownedCourseSlugs.length} Courses`
+                            ? `${student.ownedCourses.length} Course${student.ownedCourses.length === 1 ? "" : "s"}`
                             : student.subscriptionStatus ===
                                 "canceled_at_period_end"
                               ? "Monthly (Canceling)"
@@ -168,14 +215,16 @@ export default function AdminUsersPage() {
                                   } ${student.currentPeriodEnd}`
                                 : student.tier === "lifetime"
                                   ? "Never expires"
-                                  : "No recurring plan"}
+                                  : student.tier === "admin"
+                                    ? "Instructor full access"
+                                    : "No recurring plan"}
                             </p>
                           </div>
                           <div>
                             <p className="text-muted-foreground">
                               Lessons completed
                             </p>
-                            <p className="mt-0.5 font-mono font-medium text-foreground">
+                            <p className="mt-0.5 font-mono font-medium tabular-nums text-foreground">
                               {student.completedLessonsCount} lessons
                             </p>
                           </div>
@@ -183,40 +232,43 @@ export default function AdminUsersPage() {
 
                         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-3.5">
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="text-muted-foreground mr-1">
+                            <span className="mr-1 text-muted-foreground">
                               Access:
                             </span>
-                            {student.ownedCourseSlugs.length === 0 ? (
-                              <span className="text-muted-foreground">
-                                Free previews only
-                              </span>
-                            ) : student.tier === "lifetime" ||
-                              student.tier === "monthly" ? (
+                            {student.tier === "admin" ||
+                            student.tier === "lifetime" ||
+                            student.tier === "monthly" ? (
                               <Badge variant="outline" className="text-[11px]">
                                 All published courses
                               </Badge>
+                            ) : student.ownedCourses.length === 0 ? (
+                              <span className="text-muted-foreground">
+                                Free previews only
+                              </span>
                             ) : (
-                              student.ownedCourseSlugs.map((slug) => (
+                              student.ownedCourses.map((course) => (
                                 <Badge
-                                  key={slug}
+                                  key={course.slug}
                                   variant="outline"
                                   className="text-[11px]"
                                 >
-                                  {getPublicCourseBySlug(slug)?.title ?? slug}
+                                  {course.title}
                                 </Badge>
                               ))
                             )}
                           </div>
 
-                          <a
-                            href="https://polar.sh"
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
-                          >
-                            Open in Polar
-                            <ExternalLink className="size-3.5" />
-                          </a>
+                          {student.polarCustomerId && (
+                            <a
+                              href="https://polar.sh"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+                            >
+                              Polar ({student.polarCustomerId})
+                              <ExternalLink className="size-3.5" />
+                            </a>
+                          )}
                         </div>
                       </div>
                     )}

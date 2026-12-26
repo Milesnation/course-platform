@@ -156,7 +156,7 @@ export function UserMenu({ showName = false, align = "right" }: UserMenuProps) {
             </Link>
             {isAdmin && (
               <Link
-                href="/admin/courses"
+                href="/admin"
                 role="menuitem"
                 onClick={() => setOpen(false)}
                 className="flex items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-primary transition-colors hover:bg-secondary"

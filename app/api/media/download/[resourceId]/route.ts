@@ -1,10 +1,27 @@
 import { NextResponse } from "next/server";
+import { eq } from "drizzle-orm";
+import { db } from "@/db";
+import { lessonResources } from "@/db/schema";
 import { hasUserCourseAccessBySlugFromDb } from "@/db/queries";
+import { isUuid } from "@/lib/admin-courses";
 import { getAuthenticatedProfile } from "@/lib/auth/server";
+import {
+  createSignedImageKitUrl,
+  extractImageKitRelativePath,
+  isImageKitConfigured,
+} from "@/lib/imagekit";
 import {
   buildDownloadPayload,
   findResourceContextById,
 } from "@/lib/resource-download";
+
+function sanitizeFilename(name: string): string {
+  const cleaned = name
+    .replace(/[^a-zA-Z0-9._-]/g, "-")
+    .replace(/-+/g, "-")
+    .replace(/^\.+/, "");
+  return cleaned || "lesson-resource";
+}
 
 export async function GET(
   _request: Request,
@@ -18,6 +35,18 @@ export async function GET(
         { error: "Resource ID is required." },
         { status: 400 }
       );
+    }
+
+    // Check if this is a Postgres-backed ImageKit private attachment
+    let dbFilePath: string | null = null;
+    if (isUuid(trimmedId)) {
+      const dbRow = await db.query.lessonResources.findFirst({
+        where: eq(lessonResources.id, trimmedId),
+        columns: { filePath: true, type: true },
+      });
+      if (dbRow?.type === "file" && dbRow.filePath) {
+        dbFilePath = dbRow.filePath;
+      }
     }
 
     const ctx = await findResourceContextById(trimmedId);
@@ -49,6 +78,38 @@ export async function GET(
       }
     }
 
+    // If this attachment was uploaded to ImageKit, fetch via short-lived signed URL and stream cleanly
+    const imageKitPath = extractImageKitRelativePath(dbFilePath);
+    if (imageKitPath && isImageKitConfigured()) {
+      const signedUrl = createSignedImageKitUrl({
+        path: imageKitPath,
+        expiresInSeconds: 120,
+        attachment: true,
+      });
+
+      const upstream = await fetch(signedUrl, {
+        signal: AbortSignal.timeout(20_000),
+      });
+      if (upstream.ok && upstream.body) {
+        const filename = sanitizeFilename(ctx.resourceTitle);
+        const contentType =
+          upstream.headers.get("content-type") || "application/octet-stream";
+        const contentLength = upstream.headers.get("content-length");
+
+        return new Response(upstream.body, {
+          status: 200,
+          headers: {
+            "Content-Type": contentType,
+            "Content-Disposition": `attachment; filename="${filename}"`,
+            ...(contentLength ? { "Content-Length": contentLength } : {}),
+            "Cache-Control": "private, no-store",
+            "X-Content-Type-Options": "nosniff",
+          },
+        });
+      }
+    }
+
+    // Fallback for seeded catalog sample resources
     const { filename, mimeType, body } = buildDownloadPayload(ctx);
 
     return new Response(new Uint8Array(body), {
