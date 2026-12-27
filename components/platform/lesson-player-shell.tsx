@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { useDemoSession } from "@/components/demo-session-provider";
 import { CheckoutButton } from "@/components/platform/checkout-button";
-import { HlsVideoPlayer } from "@/components/platform/hls-video-player";
+import { ImageKitVideoPlayer } from "@/components/platform/imagekit-video-player";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { BrandMark } from "@/components/ui/brand-mark";
@@ -126,7 +126,7 @@ export function LessonPlayerShell({ course, lesson }: LessonPlayerShellProps) {
   const [downloadError, setDownloadError] = React.useState<string | null>(null);
   const [checkoutError, setCheckoutError] = React.useState<string | null>(null);
 
-  const videoRef = React.useRef<HTMLVideoElement | null>(null);
+  const getCurrentTimeRef = React.useRef<(() => number) | null>(null);
   const lastSavedSecondRef = React.useRef<number>(
     lesson.initialWatchedSeconds ?? 0
   );
@@ -219,9 +219,11 @@ export function LessonPlayerShell({ course, lesson }: LessonPlayerShellProps) {
     if (!hasAccess || !user) return;
 
     const flushWithBeacon = () => {
-      const video = videoRef.current;
-      if (!video || !Number.isFinite(video.currentTime)) return;
-      const seconds = Math.max(0, Math.round(video.currentTime));
+      const currentTime = getCurrentTimeRef.current?.();
+      if (typeof currentTime !== "number" || !Number.isFinite(currentTime)) {
+        return;
+      }
+      const seconds = Math.max(0, Math.round(currentTime));
       if (Math.abs(seconds - lastSavedSecondRef.current) < 2) return;
       lastSavedSecondRef.current = seconds;
       const payload = JSON.stringify({
@@ -249,55 +251,48 @@ export function LessonPlayerShell({ course, lesson }: LessonPlayerShellProps) {
     };
   }, [hasAccess, user, course.slug, lesson.slug]);
 
-  const handleVideoLoadedMetadata = (
-    e: React.SyntheticEvent<HTMLVideoElement>
-  ) => {
-    const video = e.currentTarget;
-    const resumeAt = lesson.initialWatchedSeconds ?? 0;
-    const duration = Number.isFinite(video.duration) ? video.duration : 0;
-    if (resumeAt > 2 && (duration === 0 || resumeAt < duration * 0.95)) {
-      video.currentTime = resumeAt;
-    }
-  };
+  const handleVideoTimeUpdate = React.useCallback(
+    (currentTime: number, reportedDuration: number) => {
+      if (!Number.isFinite(currentTime)) return;
+      const duration =
+        reportedDuration > 0 ? reportedDuration : lesson.durationSeconds;
 
-  const handleVideoTimeUpdate = (e: React.SyntheticEvent<HTMLVideoElement>) => {
-    const video = e.currentTarget;
-    if (!Number.isFinite(video.currentTime)) return;
-    const currentTime = video.currentTime;
-    const duration =
-      Number.isFinite(video.duration) && video.duration > 0
-        ? video.duration
-        : lesson.durationSeconds;
+      const reached90Pct =
+        duration > 0 &&
+        currentTime / duration >= 0.9 &&
+        !autoCompletedRef.current;
 
-    const reached90Pct =
-      duration > 0 && currentTime / duration >= 0.9 && !autoCompletedRef.current;
+      const now = Date.now();
+      if (reached90Pct) {
+        persistPlaybackProgress(currentTime, true);
+      } else if (
+        now - lastSyncTimestampRef.current >= 10_000 &&
+        Math.abs(currentTime - lastSavedSecondRef.current) >= 3
+      ) {
+        persistPlaybackProgress(currentTime, false);
+      }
+    },
+    [lesson.durationSeconds, persistPlaybackProgress]
+  );
 
-    const now = Date.now();
-    if (reached90Pct) {
-      persistPlaybackProgress(currentTime, true);
-    } else if (
-      now - lastSyncTimestampRef.current >= 10_000 &&
-      Math.abs(currentTime - lastSavedSecondRef.current) >= 3
-    ) {
-      persistPlaybackProgress(currentTime, false);
-    }
-  };
+  const handleVideoPause = React.useCallback(
+    (currentTime: number) => {
+      if (!Number.isFinite(currentTime)) return;
+      if (Math.abs(currentTime - lastSavedSecondRef.current) >= 2) {
+        persistPlaybackProgress(currentTime, false);
+      }
+    },
+    [persistPlaybackProgress]
+  );
 
-  const handleVideoPause = (e: React.SyntheticEvent<HTMLVideoElement>) => {
-    const video = e.currentTarget;
-    if (!Number.isFinite(video.currentTime)) return;
-    if (Math.abs(video.currentTime - lastSavedSecondRef.current) >= 2) {
-      persistPlaybackProgress(video.currentTime, false);
-    }
-  };
-
-  const handleVideoEnded = (e: React.SyntheticEvent<HTMLVideoElement>) => {
-    const video = e.currentTarget;
-    const finalSeconds = Number.isFinite(video.duration)
-      ? video.duration
-      : video.currentTime;
-    persistPlaybackProgress(finalSeconds, true);
-  };
+  const handleVideoEnded = React.useCallback(
+    (finalDuration: number) => {
+      const finalSeconds =
+        finalDuration > 0 ? finalDuration : lesson.durationSeconds;
+      persistPlaybackProgress(finalSeconds, true);
+    },
+    [lesson.durationSeconds, persistPlaybackProgress]
+  );
 
   const searchResults = React.useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -674,15 +669,16 @@ export function LessonPlayerShell({ course, lesson }: LessonPlayerShellProps) {
                   meantime.
                 </p>
               </div>
-            ) : hasAccess && (lesson.hlsManifestUrl || lesson.signedVideoUrl) ? (
-              <HlsVideoPlayer
+            ) : hasAccess && (lesson.videoSourceUrl || lesson.signedVideoUrl) ? (
+              <ImageKitVideoPlayer
                 key={lesson.id}
+                src={lesson.videoSourceUrl ?? lesson.signedVideoUrl!}
                 lessonId={lesson.id}
-                hlsManifestUrl={lesson.hlsManifestUrl}
-                fallbackSignedUrl={lesson.signedVideoUrl}
                 poster={course.thumbnail}
-                videoRef={videoRef}
-                onLoadedMetadata={handleVideoLoadedMetadata}
+                title={lesson.title}
+                description={lesson.summary}
+                initialWatchedSeconds={lesson.initialWatchedSeconds ?? 0}
+                getCurrentTimeRef={getCurrentTimeRef}
                 onTimeUpdate={handleVideoTimeUpdate}
                 onPause={handleVideoPause}
                 onEnded={handleVideoEnded}

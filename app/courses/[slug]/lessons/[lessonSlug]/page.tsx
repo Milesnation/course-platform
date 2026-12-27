@@ -27,6 +27,7 @@ export const metadata: Metadata = {
 };
 import {
   buildLessonHlsManifestUrl,
+  buildLessonVideoBaseUrl,
   createSignedImageKitUrl,
   extractImageKitRelativePath,
   isImageKitConfigured,
@@ -174,12 +175,14 @@ async function LessonPlayerContent({
     })),
   };
 
+  let videoSourceUrl: string | undefined;
   let hlsManifestUrl: string | undefined;
   let signedVideoUrl: string | undefined;
 
   if (authorizedOnServer && dbLesson.videoPath) {
     const relativePath = extractImageKitRelativePath(dbLesson.videoPath);
     if (relativePath && isImageKitConfigured()) {
+      videoSourceUrl = buildLessonVideoBaseUrl(relativePath) ?? undefined;
       hlsManifestUrl = buildLessonHlsManifestUrl(relativePath) ?? undefined;
       signedVideoUrl = createSignedImageKitUrl({
         path: relativePath,
@@ -202,6 +205,7 @@ async function LessonPlayerContent({
     initialWatchedSeconds,
     ...(authorizedOnServer
       ? {
+          videoSourceUrl,
           hlsManifestUrl,
           signedVideoUrl,
           whatYouLearn: [],

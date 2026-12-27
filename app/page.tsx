@@ -12,9 +12,31 @@ import { PlatformExperience } from "@/components/marketing/platform-experience";
 import { PricingSection } from "@/components/marketing/pricing-section";
 import { TestimonialsSection } from "@/components/marketing/testimonials-section";
 import { siteConfig } from "@/config/site";
+import { getAllLessonsForCourse } from "@/lib/catalog-public";
+import { getCachedPublishedCourses } from "@/lib/catalog-server";
 import { cn } from "@/lib/utils";
 
-export default function HomePage() {
+async function resolveFreePreviewHref(): Promise<string> {
+  const publishedCourses = await getCachedPublishedCourses();
+
+  for (const course of publishedCourses) {
+    const previewLesson = getAllLessonsForCourse(course).find(
+      (lesson) => lesson.isFreePreview
+    );
+    if (previewLesson) {
+      return `/courses/${course.slug}/lessons/${previewLesson.slug}`;
+    }
+  }
+
+  if (publishedCourses[0]) {
+    return `/courses/${publishedCourses[0].slug}`;
+  }
+
+  return "#courses";
+}
+
+export default async function HomePage() {
+  const freePreviewHref = await resolveFreePreviewHref();
   return (
     <div className="relative flex min-h-screen flex-col overflow-x-clip bg-background text-foreground">
       <Navbar />
@@ -49,7 +71,7 @@ export default function HomePage() {
                   {siteConfig.hero.primaryCta}
                 </Link>
                 <Link
-                  href="/courses/fullstack-nextjs-architecture/lessons/course-architecture-overview"
+                  href={freePreviewHref}
                   className={cn(
                     buttonVariants({ variant: "glass", size: "lg" }),
                     "min-w-[164px]"

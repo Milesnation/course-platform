@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useDemoSession } from "@/components/demo-session-provider";
 import { CheckoutButton } from "@/components/platform/checkout-button";
+import { ImageKitVideoPlayer } from "@/components/platform/imagekit-video-player";
 import { ManagedVideoPlayer } from "@/components/platform/managed-video-player";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
@@ -102,12 +103,22 @@ export function CourseSalesClient({ course }: { course: PublicCourse }) {
             <div className="relative aspect-video w-full">
               {course.trailerVideoUrl ? (
                 trailerPlaying ? (
-                  <ManagedVideoPlayer
-                    src={course.trailerVideoUrl}
-                    poster={course.thumbnail}
-                    autoPlay
-                    className="absolute inset-0 h-full w-full bg-black object-contain"
-                  />
+                  course.trailerVideoUrl.includes("imagekit.io") ? (
+                    <ImageKitVideoPlayer
+                      src={course.trailerVideoUrl}
+                      poster={course.thumbnail}
+                      title={course.title}
+                      description={course.subtitle}
+                      autoPlay
+                    />
+                  ) : (
+                    <ManagedVideoPlayer
+                      src={course.trailerVideoUrl}
+                      poster={course.thumbnail}
+                      autoPlay
+                      className="absolute inset-0 h-full w-full bg-black object-contain"
+                    />
+                  )
                 ) : (
                   <button
                     type="button"

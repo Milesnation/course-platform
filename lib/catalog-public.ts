@@ -115,6 +115,8 @@ export interface LessonPlayerData extends PublicLessonSummary {
   authorizedOnServer: boolean;
   /** Stored playback resume timestamp in seconds for the authenticated student */
   initialWatchedSeconds?: number;
+  /** Unsigned base ImageKit video URL for @imagekit/video-player (signed via signerFn) */
+  videoSourceUrl?: string;
   /** Unsigned base ImageKit HLS manifest URL (signed per-request via /api/media/sign-video) */
   hlsManifestUrl?: string;
   /** Short-lived signed ImageKit direct video fallback URL (only serialized when authorizedOnServer is true) */

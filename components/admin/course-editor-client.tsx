@@ -24,7 +24,7 @@ import {
   type ImageKitUploadResult,
 } from "@/components/admin/imagekit-uploader";
 import { SortableCurriculumTree } from "@/components/admin/sortable-curriculum-tree";
-import { HlsVideoPlayer } from "@/components/platform/hls-video-player";
+import { ImageKitVideoPlayer } from "@/components/platform/imagekit-video-player";
 import { ManagedVideoPlayer } from "@/components/platform/managed-video-player";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -754,7 +754,7 @@ export function CourseEditorClient({
   const isSelectedImageKitVideo = Boolean(
     selectedLesson?.videoPath && !selectedLesson.videoPath.startsWith("youtube:")
   );
-  const selectedHlsManifestUrl = React.useMemo(() => {
+  const selectedLessonVideoUrl = React.useMemo(() => {
     const endpoint = process.env.NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT?.trim().replace(
       /\/+$/,
       ""
@@ -762,7 +762,7 @@ export function CourseEditorClient({
     const path = selectedLesson?.videoPath?.trim();
     if (!endpoint || !path || path.startsWith("youtube:")) return undefined;
     const normalized = path.startsWith("/") ? path : `/${path}`;
-    return `${endpoint}${normalized}/ik-master.m3u8?tr=sr-360_480_720_1080`;
+    return `${endpoint}${normalized}`;
   }, [selectedLesson?.videoPath]);
 
   return (
@@ -1062,11 +1062,19 @@ export function CourseEditorClient({
             <div className="space-y-3 rounded-xl border border-border bg-background/40 p-4">
               <div className="relative aspect-[16/9] w-full overflow-hidden rounded-lg border border-border bg-black">
                 {course.previewVideoUrl ? (
-                  <ManagedVideoPlayer
-                    key={course.previewVideoUrl}
-                    src={course.previewVideoUrl}
-                    className="h-full w-full object-contain"
-                  />
+                  course.previewVideoUrl.includes("imagekit.io") ? (
+                    <ImageKitVideoPlayer
+                      key={course.previewVideoUrl}
+                      src={course.previewVideoUrl}
+                      title={course.title}
+                    />
+                  ) : (
+                    <ManagedVideoPlayer
+                      key={course.previewVideoUrl}
+                      src={course.previewVideoUrl}
+                      className="h-full w-full object-contain"
+                    />
+                  )
                 ) : (
                   <div className="flex h-full flex-col items-center justify-center gap-2 text-xs text-muted-foreground">
                     <Film className="size-6 opacity-60" />
@@ -1441,11 +1449,11 @@ export function CourseEditorClient({
 
                       {signedPreviewUrl && (
                         <div className="relative aspect-video overflow-hidden rounded-lg border border-border bg-black">
-                          <HlsVideoPlayer
+                          <ImageKitVideoPlayer
                             key={`${selectedLesson.id}-${signedPreviewUrl}`}
+                            src={selectedLessonVideoUrl ?? signedPreviewUrl}
                             lessonId={selectedLesson.id}
-                            hlsManifestUrl={selectedHlsManifestUrl}
-                            fallbackSignedUrl={signedPreviewUrl}
+                            title={selectedLesson.title}
                           />
                         </div>
                       )}

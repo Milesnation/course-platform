@@ -271,6 +271,36 @@ export function resolvePublicMediaUrl(
 export const HLS_STREAMING_RESOLUTIONS = "sr-360_480_720_1080";
 
 /**
+ * Extracts the ImageKit account ID from a URL endpoint such as
+ * `https://ik.imagekit.io/your_imagekit_id`.
+ */
+export function extractImageKitId(urlEndpoint?: string | null): string {
+  const raw = (urlEndpoint ?? getImageKitUrlEndpoint()).trim();
+  if (!raw) return "";
+  try {
+    const parsed = new URL(raw);
+    const firstSegment = parsed.pathname.split("/").filter(Boolean)[0];
+    return firstSegment ?? "";
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Builds the unsigned base ImageKit video URL (`https://ik.imagekit.io/<id>/private/videos/...`)
+ * expected by `@imagekit/video-player`'s `source.src` (which automatically appends HLS/seek-thumbnail
+ * paths and signs every resource through `signerFn`).
+ */
+export function buildLessonVideoBaseUrl(
+  lessonVideoPath: string | null | undefined
+): string | null {
+  const endpoint = getImageKitUrlEndpoint();
+  const relativePath = extractImageKitRelativePath(lessonVideoPath);
+  if (!endpoint || !relativePath) return null;
+  return `${endpoint}${relativePath}`;
+}
+
+/**
  * Builds the unsigned base ImageKit HLS master manifest URL for a private lesson video.
  * The client-side HLS player passes this URL (and every variant playlist / segment URL
  * under it) through `POST /api/media/sign-video` before fetching.
@@ -278,10 +308,9 @@ export const HLS_STREAMING_RESOLUTIONS = "sr-360_480_720_1080";
 export function buildLessonHlsManifestUrl(
   lessonVideoPath: string | null | undefined
 ): string | null {
-  const endpoint = getImageKitUrlEndpoint();
-  const relativePath = extractImageKitRelativePath(lessonVideoPath);
-  if (!endpoint || !relativePath) return null;
-  return `${endpoint}${relativePath}/ik-master.m3u8?tr=${HLS_STREAMING_RESOLUTIONS}`;
+  const baseUrl = buildLessonVideoBaseUrl(lessonVideoPath);
+  if (!baseUrl) return null;
+  return `${baseUrl}/ik-master.m3u8?tr=${HLS_STREAMING_RESOLUTIONS}`;
 }
 
 /**

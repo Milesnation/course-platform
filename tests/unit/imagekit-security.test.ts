@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   buildLessonHlsManifestUrl,
+  buildLessonVideoBaseUrl,
   createImageKitUploadAuth,
   createSignedImageKitUrl,
+  extractImageKitId,
   HLS_STREAMING_RESOLUTIONS,
   ImageKitUploadValidationError,
   isAllowedLessonAttachmentPath,
@@ -219,11 +221,32 @@ describe("ImageKit upload policies and path validation", () => {
     vi.stubEnv("IMAGEKIT_PRIVATE_KEY", "private_test_key");
 
     const lessonVideoPath = `/private/videos/${courseId}/${lessonId}/lesson.mp4`;
+    const baseUrl = buildLessonVideoBaseUrl(lessonVideoPath);
     const manifestUrl = buildLessonHlsManifestUrl(lessonVideoPath);
 
+    expect(extractImageKitId("https://ik.imagekit.io/meridian_demo")).toBe(
+      "meridian_demo"
+    );
+    expect(baseUrl).toBe(
+      `https://ik.imagekit.io/meridian_demo${lessonVideoPath}`
+    );
     expect(manifestUrl).toBe(
       `https://ik.imagekit.io/meridian_demo${lessonVideoPath}/ik-master.m3u8?tr=${HLS_STREAMING_RESOLUTIONS}`
     );
+    expect(
+      isAllowedLessonMediaUrl({
+        requestedUrl: `${baseUrl}/ik-seek-thumbnail-track.vtt`,
+        lessonVideoPath,
+        urlEndpoint: "https://ik.imagekit.io/meridian_demo",
+      })
+    ).toBe(true);
+    expect(
+      isAllowedLessonMediaUrl({
+        requestedUrl: `${baseUrl}/ik-thumbnail.jpg`,
+        lessonVideoPath,
+        urlEndpoint: "https://ik.imagekit.io/meridian_demo",
+      })
+    ).toBe(true);
     expect(buildLessonHlsManifestUrl("youtube:Sklc_fQBmcs")).toBeNull();
     expect(buildLessonHlsManifestUrl(null)).toBeNull();
 
