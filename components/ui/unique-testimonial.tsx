@@ -34,37 +34,63 @@ export function Testimonials({
   className,
 }: TestimonialsProps) {
   const [activeIndex, setActiveIndex] = React.useState(0);
-  const [isAnimating, setIsAnimating] = React.useState(false);
   const [displayedIndex, setDisplayedIndex] = React.useState(0);
-  const [hoveredIndex, setHoveredIndex] = React.useState<number | null>(null);
+  const [fading, setFading] = React.useState(false);
 
-  const timersRef = React.useRef<number[]>([]);
+  const tabRefs = React.useRef<Array<HTMLButtonElement | null>>([]);
+  const timerRef = React.useRef<number | null>(null);
 
   React.useEffect(() => {
-    const timers = timersRef.current;
     return () => {
-      timers.forEach((id) => window.clearTimeout(id));
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+      }
     };
   }, []);
 
   if (items.length === 0) return null;
 
   const displayed = items[displayedIndex] ?? items[0];
+  const active = items[activeIndex] ?? items[0];
 
+  // Immediately cancellable transition — rapid clicks always land on the latest selection
   const handleSelect = (index: number) => {
-    if (index === activeIndex || isAnimating) return;
-    setIsAnimating(true);
+    if (index === activeIndex) return;
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
 
-    const swapTimer = window.setTimeout(() => {
+    setActiveIndex(index);
+    setFading(true);
+
+    timerRef.current = window.setTimeout(() => {
       setDisplayedIndex(index);
-      setActiveIndex(index);
-      const settleTimer = window.setTimeout(() => {
-        setIsAnimating(false);
-      }, 360);
-      timersRef.current.push(settleTimer);
-    }, 180);
+      setFading(false);
+      timerRef.current = null;
+    }, 120);
+  };
 
-    timersRef.current.push(swapTimer);
+  const handleTabKeyDown = (
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    index: number
+  ) => {
+    let nextIndex: number | null = null;
+    if (event.key === "ArrowRight") {
+      nextIndex = (index + 1) % items.length;
+    } else if (event.key === "ArrowLeft") {
+      nextIndex = (index - 1 + items.length) % items.length;
+    } else if (event.key === "Home") {
+      nextIndex = 0;
+    } else if (event.key === "End") {
+      nextIndex = items.length - 1;
+    }
+
+    if (nextIndex !== null) {
+      event.preventDefault();
+      handleSelect(nextIndex);
+      tabRefs.current[nextIndex]?.focus();
+    }
   };
 
   return (
@@ -74,127 +100,104 @@ export function Testimonials({
         className
       )}
     >
-      {/* Quote Container */}
-      <div className="relative flex min-h-[120px] w-full max-w-3xl items-center justify-center px-6 sm:px-12">
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute -top-5 left-0 select-none font-serif text-7xl leading-none text-foreground/[0.07] sm:-left-2"
-        >
-          &ldquo;
-        </span>
+      {/* Active Review Panel */}
+      <div
+        id={`testimonial-panel-${active.id}`}
+        role="tabpanel"
+        aria-labelledby={`testimonial-tab-${active.id}`}
+        className="flex w-full flex-col items-center gap-6"
+      >
+        <div className="relative flex min-h-[120px] w-full max-w-3xl items-center justify-center px-6 sm:px-12">
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -top-5 left-0 select-none font-serif text-7xl leading-none text-foreground/[0.07] sm:-left-2"
+          >
+            &ldquo;
+          </span>
 
-        <blockquote
-          aria-live="polite"
-          className={cn(
-            "max-w-2xl text-center text-xl font-normal leading-relaxed tracking-[-0.015em] text-foreground transition-all duration-400 ease-out sm:text-2xl",
-            isAnimating
-              ? "scale-[0.98] opacity-0 blur-sm"
-              : "scale-100 opacity-100 blur-0"
-          )}
-        >
-          {displayed.quote}
-        </blockquote>
+          <blockquote
+            aria-live="polite"
+            className={cn(
+              "max-w-2xl text-center text-xl font-normal leading-relaxed tracking-[-0.015em] text-foreground transition-opacity duration-200 ease-out sm:text-2xl",
+              fading ? "opacity-0" : "opacity-100"
+            )}
+          >
+            {displayed.quote}
+          </blockquote>
 
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute -bottom-7 right-0 select-none font-serif text-7xl leading-none text-foreground/[0.07] sm:-right-2"
-        >
-          &rdquo;
-        </span>
-      </div>
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute -bottom-7 right-0 select-none font-serif text-7xl leading-none text-foreground/[0.07] sm:-right-2"
+          >
+            &rdquo;
+          </span>
+        </div>
 
-      <div className="mt-1 flex flex-col items-center gap-6">
-        {/* Role & course context */}
+        {/* Author, Role & Course Context */}
         <div
           className={cn(
-            "flex flex-col items-center gap-1.5 text-center transition-all duration-500 ease-out",
-            isAnimating
-              ? "translate-y-2 opacity-0"
-              : "translate-y-0 opacity-100"
+            "flex flex-col items-center gap-1 text-center transition-opacity duration-200 ease-out",
+            fading ? "opacity-0" : "opacity-100"
           )}
         >
-          <p className="text-xs font-medium uppercase tracking-[0.2em] text-muted-foreground">
+          <p className="text-sm font-semibold text-foreground">
+            {displayed.author}
+          </p>
+          <p className="text-xs font-medium tracking-[0.06em] text-muted-foreground">
             {displayed.role}
           </p>
           {displayed.courseTag && (
-            <span className="font-mono text-[11px] text-primary">
+            <span className="mt-0.5 font-mono text-[11px] text-primary">
               {displayed.courseTag}
             </span>
           )}
         </div>
+      </div>
 
-        {/* Interactive Avatar Pills */}
-        <div
-          role="tablist"
-          aria-label="Developer reviews"
-          className="flex flex-wrap items-center justify-center gap-2"
-        >
-          {items.map((testimonial, index) => {
-            const isActive = activeIndex === index;
-            const isHovered = hoveredIndex === index && !isActive;
-            const showName = isActive || isHovered;
+      {/* Fixed-Width Avatar Selector Tabs (zero layout shift on hover or focus) */}
+      <div
+        role="tablist"
+        aria-label="Developer reviews"
+        className="flex flex-wrap items-center justify-center gap-2.5"
+      >
+        {items.map((testimonial, index) => {
+          const isActive = activeIndex === index;
 
-            return (
-              <button
-                key={testimonial.id}
-                type="button"
-                role="tab"
-                aria-selected={isActive}
-                aria-label={`Read review from ${testimonial.author}`}
-                onClick={() => handleSelect(index)}
-                onMouseEnter={() => setHoveredIndex(index)}
-                onMouseLeave={() => setHoveredIndex(null)}
-                onFocus={() => setHoveredIndex(index)}
-                onBlur={() => setHoveredIndex(null)}
-                className={cn(
-                  "relative flex items-center gap-0 rounded-full cursor-pointer",
-                  "transition-all duration-500 ease-[cubic-bezier(0.4,0,0.2,1)]",
-                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
-                  isActive
-                    ? "bg-foreground shadow-lg"
-                    : "bg-transparent hover:bg-secondary/85",
-                  showName ? "py-1.5 pl-1.5 pr-4" : "p-1"
-                )}
-              >
-                {/* Avatar with smooth ring animation */}
-                <div className="relative size-9 shrink-0 overflow-hidden rounded-full bg-secondary">
-                  <Image
-                    src={testimonial.avatar}
-                    alt={testimonial.author}
-                    fill
-                    sizes="36px"
-                    className={cn(
-                      "rounded-full object-cover",
-                      "transition-all duration-500 ease-[cubic-bezier(0.4,0,0.2,1)]",
-                      isActive ? "ring-2 ring-background/30" : "ring-0",
-                      !isActive && "hover:scale-105"
-                    )}
-                  />
-                </div>
-
-                <div
-                  className={cn(
-                    "grid transition-all duration-500 ease-[cubic-bezier(0.4,0,0.2,1)]",
-                    showName
-                      ? "ml-2.5 grid-cols-[1fr] opacity-100"
-                      : "ml-0 grid-cols-[0fr] opacity-0"
-                  )}
-                >
-                  <div className="overflow-hidden">
-                    <span
-                      className={cn(
-                        "block whitespace-nowrap text-sm font-medium transition-colors duration-300",
-                        isActive ? "text-background" : "text-foreground"
-                      )}
-                    >
-                      {testimonial.author}
-                    </span>
-                  </div>
-                </div>
-              </button>
-            );
-          })}
-        </div>
+          return (
+            <button
+              key={testimonial.id}
+              ref={(el) => {
+                tabRefs.current[index] = el;
+              }}
+              id={`testimonial-tab-${testimonial.id}`}
+              type="button"
+              role="tab"
+              tabIndex={isActive ? 0 : -1}
+              aria-selected={isActive}
+              aria-controls={`testimonial-panel-${testimonial.id}`}
+              aria-label={`Read review from ${testimonial.author}`}
+              onClick={() => handleSelect(index)}
+              onKeyDown={(e) => handleTabKeyDown(e, index)}
+              className={cn(
+                "relative flex size-11 items-center justify-center rounded-full p-1 transition-all duration-200 cursor-pointer",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                isActive
+                  ? "ring-2 ring-primary ring-offset-2 ring-offset-background"
+                  : "opacity-65 hover:opacity-100"
+              )}
+            >
+              <span className="relative size-9 overflow-hidden rounded-full bg-secondary">
+                <Image
+                  src={testimonial.avatar}
+                  alt={testimonial.author}
+                  fill
+                  sizes="36px"
+                  className="rounded-full object-cover"
+                />
+              </span>
+            </button>
+          );
+        })}
       </div>
     </div>
   );

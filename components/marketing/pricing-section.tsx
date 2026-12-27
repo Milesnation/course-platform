@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { Check, ChevronDown } from "lucide-react";
+import { Check } from "lucide-react";
 import { useDemoSession } from "@/components/demo-session-provider";
 import { CheckoutButton } from "@/components/platform/checkout-button";
 import { Badge } from "@/components/ui/badge";
@@ -15,7 +15,6 @@ import { cn } from "@/lib/utils";
 
 export function PricingSection() {
   const { accessMode } = useDemoSession();
-  const [showBenefits, setShowBenefits] = React.useState(false);
   const [checkoutError, setCheckoutError] = React.useState<string | null>(null);
 
   const hasLifetime = accessMode === "lifetime" || accessMode === "admin";
@@ -54,39 +53,32 @@ export function PricingSection() {
             const isAlreadyCovered =
               hasLifetime || (hasMonthly && tier.id !== "lifetime");
 
-            return (
-              <SpotlightCard
-                key={tier.id}
-                className={cn(
-                  "flex flex-col",
-                  tier.featured && "panel-featured"
-                )}
-              >
-                {tier.featured && <BorderBeam durationSeconds={10} />}
-                <div className="flex h-full flex-col">
-                  <CardHeader className="pb-5">
-                    <div className="flex items-center justify-between gap-2">
-                      <CardTitle className="text-base sm:text-[1.05rem]">
-                        {tier.name}
-                      </CardTitle>
-                      {tier.badge && (
-                        <Badge variant="preview" className="text-[11px]">
-                          {tier.badge}
-                        </Badge>
-                      )}
-                    </div>
+            const cardBody = (
+              <div className="flex h-full flex-col">
+                <CardHeader className="pb-5">
+                  <div className="flex items-center justify-between gap-2">
+                    <CardTitle className="text-base sm:text-[1.05rem]">
+                      {tier.name}
+                    </CardTitle>
+                    {tier.badge && (
+                      <Badge variant="preview" className="text-[11px]">
+                        {tier.badge}
+                      </Badge>
+                    )}
+                  </div>
 
-                    <div className="mt-4 flex items-baseline gap-2">
-                      <span className="font-mono text-4xl font-semibold tracking-tight tabular-nums text-foreground">
-                        {tier.priceLabel}
-                      </span>
-                      <span className="text-sm text-muted-foreground">
-                        {tier.cadence}
-                      </span>
-                    </div>
-                  </CardHeader>
+                  <div className="mt-4 flex items-baseline gap-2">
+                    <span className="font-mono text-4xl font-semibold tracking-tight tabular-nums text-foreground">
+                      {tier.priceLabel}
+                    </span>
+                    <span className="text-sm text-muted-foreground">
+                      {tier.cadence}
+                    </span>
+                  </div>
+                </CardHeader>
 
-                  <CardContent className="pb-6 pt-0">
+                <CardContent className="flex flex-1 flex-col justify-between pb-6 pt-0">
+                  <div>
                     {isAlreadyCovered ? (
                       <Link
                         href="/dashboard"
@@ -129,66 +121,43 @@ export function PricingSection() {
                       </CheckoutButton>
                     )}
 
-                    <div
-                      id={`pricing-benefits-${tier.id}`}
-                      aria-hidden={!showBenefits}
-                      className={cn(
-                        "grid transition-[grid-template-rows,opacity] duration-300 ease-out",
-                        showBenefits
-                          ? "grid-rows-[1fr] opacity-100"
-                          : "grid-rows-[0fr] opacity-0"
-                      )}
-                    >
-                      <div className="overflow-hidden">
-                        <ul className="mt-6 space-y-2.5 border-t border-border pt-5 text-sm text-foreground/90">
-                          {tier.features.map((feature) => (
-                            <li
-                              key={feature}
-                              className="flex items-start gap-2.5"
-                            >
-                              <Check
-                                className={cn(
-                                  "mt-0.5 size-4 shrink-0",
-                                  tier.featured
-                                    ? "text-primary"
-                                    : "text-success"
-                                )}
-                                strokeWidth={2}
-                              />
-                              <span className="leading-snug">{feature}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    </div>
-                  </CardContent>
-                </div>
+                    <ul className="mt-6 space-y-2.5 border-t border-border pt-5 text-sm text-foreground/90">
+                      {tier.features.map((feature) => (
+                        <li key={feature} className="flex items-start gap-2.5">
+                          <Check
+                            aria-hidden="true"
+                            className={cn(
+                              "mt-0.5 size-4 shrink-0",
+                              tier.featured ? "text-primary" : "text-success"
+                            )}
+                            strokeWidth={2}
+                          />
+                          <span className="leading-snug">{feature}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </CardContent>
+              </div>
+            );
+
+            return tier.featured ? (
+              <SpotlightCard
+                key={tier.id}
+                className="panel-featured flex flex-col"
+              >
+                <BorderBeam durationSeconds={10} />
+                {cardBody}
               </SpotlightCard>
+            ) : (
+              <div
+                key={tier.id}
+                className="surface-panel flex flex-col rounded-2xl transition-colors duration-200 hover:border-border-strong"
+              >
+                {cardBody}
+              </div>
             );
           })}
-        </div>
-
-        <div className="mt-8 flex justify-center">
-          <button
-            type="button"
-            aria-expanded={showBenefits}
-            aria-controls={siteConfig.pricingTiers
-              .map((t) => `pricing-benefits-${t.id}`)
-              .join(" ")}
-            onClick={() => setShowBenefits((prev) => !prev)}
-            className="btn-glass inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-medium text-foreground cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-          >
-            <span>
-              {showBenefits ? "Hide plan benefits" : "See all plan benefits"}
-            </span>
-            <ChevronDown
-              className={cn(
-                "size-4 text-primary transition-transform duration-300 ease-out",
-                showBenefits && "rotate-180"
-              )}
-              strokeWidth={2}
-            />
-          </button>
         </div>
       </div>
     </section>

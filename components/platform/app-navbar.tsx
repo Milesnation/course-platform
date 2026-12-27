@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Shield } from "lucide-react";
+import { Menu, Shield, X } from "lucide-react";
 import { useDemoSession } from "@/components/demo-session-provider";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { BrandMark } from "@/components/ui/brand-mark";
@@ -34,6 +34,18 @@ const STUDENT_LINKS = [
 export function AppNavbar() {
   const pathname = usePathname();
   const { user, accessMode, setAccessMode } = useDemoSession();
+  const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!mobileMenuOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMobileMenuOpen(false);
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [mobileMenuOpen]);
 
   const isAdmin = user?.role === "admin";
   const navLinks = !user
@@ -48,7 +60,7 @@ export function AppNavbar() {
         <div className="flex items-center gap-7">
           <Link
             href="/"
-            className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
           >
             <BrandMark />
           </Link>
@@ -60,13 +72,16 @@ export function AppNavbar() {
             {navLinks.map((item) => {
               const active =
                 pathname === item.href ||
-                (item.href !== "/" && pathname.startsWith(item.href));
+                (item.href !== "/" &&
+                  !item.href.startsWith("/#") &&
+                  pathname.startsWith(item.href));
               return (
                 <Link
                   key={item.href}
                   href={item.href}
+                  aria-current={active ? "page" : undefined}
                   className={cn(
-                    "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
+                    "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
                     active
                       ? "bg-secondary text-foreground"
                       : "text-muted-foreground hover:bg-secondary/50 hover:text-foreground"
@@ -75,6 +90,7 @@ export function AppNavbar() {
                   {item.label === "Admin" && (
                     <Shield
                       className="size-3.5 text-primary"
+                      aria-hidden="true"
                       strokeWidth={1.75}
                     />
                   )}
@@ -116,13 +132,10 @@ export function AppNavbar() {
           {user ? (
             <UserMenu showName />
           ) : (
-            <div className="flex items-center gap-2">
+            <div className="hidden items-center gap-2 sm:flex">
               <Link
                 href="/sign-in"
-                className={cn(
-                  buttonVariants({ variant: "ghost", size: "sm" }),
-                  "hidden sm:inline-flex"
-                )}
+                className={cn(buttonVariants({ variant: "ghost", size: "sm" }))}
               >
                 Sign in
               </Link>
@@ -137,8 +150,89 @@ export function AppNavbar() {
               </Link>
             </div>
           )}
+
+          <button
+            type="button"
+            aria-expanded={mobileMenuOpen}
+            aria-controls="mobile-platform-nav"
+            aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            className="inline-flex size-11 items-center justify-center rounded-xl border border-border bg-card/80 text-foreground transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:hidden cursor-pointer"
+          >
+            {mobileMenuOpen ? (
+              <X className="size-5" aria-hidden="true" strokeWidth={1.75} />
+            ) : (
+              <Menu className="size-5" aria-hidden="true" strokeWidth={1.75} />
+            )}
+          </button>
         </div>
       </div>
+
+      {/* Mobile Navigation Drawer */}
+      {mobileMenuOpen && (
+        <div
+          id="mobile-platform-nav"
+          className="border-t border-border bg-background/95 px-5 pb-6 pt-4 backdrop-blur-xl md:hidden"
+        >
+          <nav aria-label="Mobile platform" className="flex flex-col gap-1">
+            {navLinks.map((item) => {
+              const active =
+                pathname === item.href ||
+                (item.href !== "/" &&
+                  !item.href.startsWith("/#") &&
+                  pathname.startsWith(item.href));
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  onClick={() => setMobileMenuOpen(false)}
+                  className={cn(
+                    "flex min-h-11 items-center gap-2 rounded-xl px-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    active
+                      ? "bg-secondary text-foreground"
+                      : "text-foreground/85 hover:bg-secondary/60 hover:text-foreground"
+                  )}
+                >
+                  {item.label === "Admin" && (
+                    <Shield
+                      className="size-4 text-primary"
+                      aria-hidden="true"
+                      strokeWidth={1.75}
+                    />
+                  )}
+                  {item.label}
+                </Link>
+              );
+            })}
+          </nav>
+
+          {!user && (
+            <div className="mt-4 flex flex-col gap-2.5 border-t border-border pt-4">
+              <Link
+                href="/sign-in"
+                onClick={() => setMobileMenuOpen(false)}
+                className={cn(
+                  buttonVariants({ variant: "outline", size: "default" }),
+                  "min-h-11 w-full"
+                )}
+              >
+                Sign in
+              </Link>
+              <Link
+                href="/sign-up"
+                onClick={() => setMobileMenuOpen(false)}
+                className={cn(
+                  buttonVariants({ variant: "luminous", size: "default" }),
+                  "min-h-11 w-full"
+                )}
+              >
+                Get Started
+              </Link>
+            </div>
+          )}
+        </div>
+      )}
     </header>
   );
 }

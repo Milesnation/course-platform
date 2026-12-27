@@ -54,47 +54,6 @@ function extractFilenameFromHeader(
   return match?.[1]?.trim() || fallback;
 }
 
-function CircularProgressRing({ percentage }: { percentage: number }) {
-  const radius = 32;
-  const circumference = 2 * Math.PI * radius;
-  const dashOffset = circumference - (percentage / 100) * circumference;
-
-  return (
-    <div className="relative flex size-20 shrink-0 items-center justify-center">
-      <svg
-        className="size-20 -rotate-90"
-        viewBox="0 0 80 80"
-        aria-hidden="true"
-      >
-        <circle
-          cx="40"
-          cy="40"
-          r={radius}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="6"
-          className="text-secondary"
-        />
-        <circle
-          cx="40"
-          cy="40"
-          r={radius}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="6"
-          strokeLinecap="round"
-          strokeDasharray={circumference}
-          strokeDashoffset={dashOffset}
-          className="text-primary transition-[stroke-dashoffset] duration-300 ease-out"
-        />
-      </svg>
-      <span className="absolute font-mono text-sm font-semibold tabular-nums text-foreground">
-        {percentage}%
-      </span>
-    </div>
-  );
-}
-
 export function LessonPlayerShell({ course, lesson }: LessonPlayerShellProps) {
   const {
     user,
@@ -114,8 +73,24 @@ export function LessonPlayerShell({ course, lesson }: LessonPlayerShellProps) {
     "overview"
   );
   const [searchQuery, setSearchQuery] = React.useState("");
-  const [searchFocused, setSearchFocused] = React.useState(false);
   const [mobileDrawerOpen, setMobileDrawerOpen] = React.useState(false);
+  const drawerCloseBtnRef = React.useRef<HTMLButtonElement | null>(null);
+  const tabRefs = React.useRef<Record<"overview" | "resources", HTMLButtonElement | null>>({
+    overview: null,
+    resources: null,
+  });
+
+  React.useEffect(() => {
+    if (!mobileDrawerOpen) return;
+    drawerCloseBtnRef.current?.focus();
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMobileDrawerOpen(false);
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [mobileDrawerOpen]);
   const [openSections, setOpenSections] = React.useState<string[]>(
     course.sections.map((s) => s.id)
   );
@@ -367,20 +342,95 @@ export function LessonPlayerShell({ course, lesson }: LessonPlayerShellProps) {
   const resources = lesson.resources ?? [];
   const whatYouLearn = lesson.whatYouLearn ?? [];
 
+  const normalizedSearch = searchQuery.trim().toLowerCase();
+
   const renderCurriculumTree = () => (
     <div className="flex flex-col gap-5">
       <div>
         <Link
           href={`/courses/${course.slug}`}
-          className="text-base font-semibold tracking-[-0.015em] text-foreground hover:text-primary transition-colors"
+          className="text-base font-semibold tracking-[-0.015em] text-foreground transition-colors hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-md"
         >
           {course.title}
         </Link>
-        <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-          {course.subtitle}
-        </p>
+        {course.subtitle && (
+          <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+            {course.subtitle}
+          </p>
+        )}
+
+        {/* Consolidated Course Progress */}
+        <div className="mt-4 space-y-2 border-y border-border py-3.5">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-mono tabular-nums text-muted-foreground">
+              {completedCount} of {flatLessons.length} completed
+            </span>
+            <span
+              className={cn(
+                "font-mono font-semibold tabular-nums",
+                progressPct === 100 ? "text-success" : "text-foreground"
+              )}
+            >
+              {progressPct}%
+            </span>
+          </div>
+          <Progress
+            value={progressPct}
+            aria-label={`Course completion progress: ${progressPct}%`}
+          />
+        </div>
+
+        {/* Lesson Filter — available on both Desktop and Mobile */}
+        <div className="relative mt-4">
+          <Search
+            aria-hidden="true"
+            className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
+            strokeWidth={1.75}
+          />
+          <input
+            type="search"
+            aria-label="Filter lessons in this course"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Filter lessons..."
+            className="h-10 w-full rounded-xl border border-input bg-background/80 pl-9 pr-3 text-xs text-foreground placeholder:text-muted-foreground focus:border-border-strong focus:outline-none focus:ring-2 focus:ring-ring/40"
+          />
+        </div>
       </div>
 
+      {normalizedSearch.length > 0 ? (
+        searchResults.length === 0 ? (
+          <p className="py-4 text-center text-xs text-muted-foreground">
+            No lessons match &ldquo;{searchQuery}&rdquo;
+          </p>
+        ) : (
+          <div className="space-y-1">
+            {searchResults.map((res) => {
+              const isActive = res.id === lesson.id;
+              return (
+                <Link
+                  key={res.id}
+                  href={`/courses/${course.slug}/lessons/${res.slug}`}
+                  onClick={() => setMobileDrawerOpen(false)}
+                  className={cn(
+                    "flex items-center justify-between gap-2.5 rounded-xl border px-3 py-2.5 text-xs transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                    isActive
+                      ? "border-border-strong bg-primary/14 text-foreground"
+                      : "border-transparent text-muted-foreground hover:bg-secondary/65 hover:text-foreground"
+                  )}
+                >
+                  <span className="truncate font-medium">
+                    {res.globalIndex}. {res.title}
+                  </span>
+                  <span className="shrink-0 font-mono text-[11px] tabular-nums text-muted-foreground">
+                    {res.duration}
+                  </span>
+                </Link>
+              );
+            })}
+          </div>
+        )
+      ) : (
       <div className="space-y-4">
         {course.sections.map((section) => {
           const isOpen = openSections.includes(section.id);
@@ -475,16 +525,17 @@ export function LessonPlayerShell({ course, lesson }: LessonPlayerShellProps) {
           );
         })}
       </div>
+      )}
     </div>
   );
 
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground">
+    <div className="flex min-h-dvh flex-col bg-background text-foreground">
       {/* Top Player Navigation Bar */}
       <header className="sticky top-0 z-40 border-b border-border bg-background/85 backdrop-blur-xl">
-        <div className="mx-auto flex h-15 max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6">
+        <div className="mx-auto flex h-16 max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6">
           {/* Left: Brand + Mobile Drawer Trigger + Breadcrumbs */}
-          <div className="flex min-w-0 items-center gap-3">
+          <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
             <Link
               href="/courses"
               className="shrink-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -496,10 +547,12 @@ export function LessonPlayerShell({ course, lesson }: LessonPlayerShellProps) {
             <button
               type="button"
               onClick={() => setMobileDrawerOpen(true)}
-              aria-label="Open course curriculum"
-              className="inline-flex size-8 items-center justify-center rounded-lg border border-border bg-card text-foreground lg:hidden cursor-pointer"
+              aria-expanded={mobileDrawerOpen}
+              aria-controls="mobile-curriculum-drawer"
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-card px-3 text-xs font-medium text-foreground transition-colors hover:border-border-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring lg:hidden cursor-pointer"
             >
-              <ListVideo className="size-4" strokeWidth={1.75} />
+              <ListVideo className="size-4 text-primary" aria-hidden="true" strokeWidth={1.75} />
+              <span>Curriculum</span>
             </button>
 
             <nav
@@ -508,73 +561,26 @@ export function LessonPlayerShell({ course, lesson }: LessonPlayerShellProps) {
             >
               <Link
                 href="/courses"
-                className="transition-colors hover:text-foreground"
+                className="rounded px-1 py-0.5 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 Courses
               </Link>
-              <span className="opacity-40">/</span>
+              <span aria-hidden="true" className="opacity-40">/</span>
               <Link
                 href={`/courses/${course.slug}`}
-                className="max-w-[200px] truncate transition-colors hover:text-foreground"
+                className="max-w-[220px] truncate rounded px-1 py-0.5 transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 {course.title}
               </Link>
-              <span className="opacity-40">/</span>
+              <span aria-hidden="true" className="opacity-40">/</span>
               <span className="font-medium text-foreground">
                 Lesson {currentLessonMeta?.globalIndex ?? 1}
               </span>
             </nav>
           </div>
 
-          {/* Right: Search lessons + Access preview toggle + Theme + Avatar */}
+          {/* Right: Access preview toggle (admin only) + Theme + Avatar */}
           <div className="flex items-center gap-2.5 sm:gap-3">
-            <div className="relative hidden md:block md:w-64 lg:w-80">
-              <Search
-                className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground"
-                strokeWidth={1.75}
-              />
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                onFocus={() => setSearchFocused(true)}
-                onBlur={() =>
-                  window.setTimeout(() => setSearchFocused(false), 160)
-                }
-                placeholder="Search lessons, topics, or keywords..."
-                className="h-9 w-full rounded-xl border border-input bg-card/85 pl-9 pr-3 text-xs text-foreground placeholder:text-muted-foreground focus:border-border-strong focus:outline-none focus:ring-2 focus:ring-ring/40"
-              />
-
-              {searchFocused && searchQuery.trim().length > 0 && (
-                <div className="absolute inset-x-0 top-11 z-50 overflow-hidden rounded-xl border border-border-strong bg-popover shadow-xl">
-                  {searchResults.length === 0 ? (
-                    <p className="px-3.5 py-3 text-xs text-muted-foreground">
-                      No lessons match &ldquo;{searchQuery}&rdquo;
-                    </p>
-                  ) : (
-                    <ul className="divide-y divide-border">
-                      {searchResults.map((res) => (
-                        <li key={res.id}>
-                          <Link
-                            href={`/courses/${course.slug}/lessons/${res.slug}`}
-                            onClick={() => setSearchQuery("")}
-                            className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs transition-colors hover:bg-secondary"
-                          >
-                            <span className="truncate font-medium text-foreground">
-                              {res.globalIndex}. {res.title}
-                            </span>
-                            <span className="font-mono text-[11px] text-muted-foreground">
-                              {res.duration}
-                            </span>
-                          </Link>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              )}
-            </div>
-
             {user?.role === "admin" && (
               <select
                 aria-label="Simulate access level"
@@ -582,7 +588,7 @@ export function LessonPlayerShell({ course, lesson }: LessonPlayerShellProps) {
                 onChange={(e) =>
                   setAccessMode(e.target.value as DemoAccessMode)
                 }
-                className="hidden h-9 rounded-xl border border-border bg-card px-2.5 text-xs font-medium text-foreground focus:outline-none sm:block cursor-pointer"
+                className="hidden h-9 rounded-xl border border-border bg-card px-2.5 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:block cursor-pointer"
               >
                 <option value="visitor" className="bg-popover">
                   Visitor (Locked)
@@ -611,7 +617,7 @@ export function LessonPlayerShell({ course, lesson }: LessonPlayerShellProps) {
                 href="/sign-in"
                 className={cn(
                   buttonVariants({ variant: "solid", size: "sm" }),
-                  "h-8 rounded-xl px-3 text-xs"
+                  "min-h-10 rounded-xl px-3.5 text-xs"
                 )}
               >
                 Sign in
@@ -623,22 +629,31 @@ export function LessonPlayerShell({ course, lesson }: LessonPlayerShellProps) {
 
       {/* Mobile Curriculum Slide-Over Drawer */}
       {mobileDrawerOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
+        <div
+          id="mobile-curriculum-drawer"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Course curriculum"
+          className="fixed inset-0 z-50 flex lg:hidden"
+        >
           <div
+            aria-hidden="true"
             className="fixed inset-0 bg-black/60 backdrop-blur-sm"
             onClick={() => setMobileDrawerOpen(false)}
           />
-          <aside className="relative z-10 flex h-full w-[300px] max-w-[85vw] flex-col overflow-y-auto border-r border-border bg-background p-5">
+          <aside className="relative z-10 flex h-full w-[320px] max-w-[88vw] flex-col overflow-y-auto border-r border-border bg-background p-5">
             <div className="mb-4 flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-                Curriculum
+              <span className="text-xs font-semibold tracking-wide text-muted-foreground">
+                Course curriculum
               </span>
               <button
+                ref={drawerCloseBtnRef}
                 type="button"
+                aria-label="Close curriculum"
                 onClick={() => setMobileDrawerOpen(false)}
-                className="flex size-8 items-center justify-center rounded-lg border border-border text-muted-foreground hover:text-foreground cursor-pointer"
+                className="flex size-11 items-center justify-center rounded-xl border border-border text-muted-foreground transition-colors hover:border-border-strong hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
               >
-                <X className="size-4" />
+                <X className="size-4" aria-hidden="true" />
               </button>
             </div>
             {renderCurriculumTree()}
@@ -646,15 +661,15 @@ export function LessonPlayerShell({ course, lesson }: LessonPlayerShellProps) {
         </div>
       )}
 
-      {/* 3-Column Obsidian Lesson Player Layout */}
-      <div className="mx-auto grid w-full max-w-[1440px] flex-1 grid-cols-1 lg:grid-cols-[280px_minmax(0,1fr)] xl:grid-cols-[285px_minmax(0,1fr)_285px]">
-        {/* Left Sidebar — Curriculum */}
-        <aside className="hidden border-r border-border bg-card/35 p-5 lg:block lg:max-h-[calc(100vh-3.75rem)] lg:sticky lg:top-[3.75rem] lg:overflow-y-auto">
+      {/* Focused 2-Pane Obsidian Cinema Lesson Layout */}
+      <div className="mx-auto grid w-full max-w-[1440px] flex-1 grid-cols-1 lg:grid-cols-[310px_minmax(0,1fr)]">
+        {/* Left Sidebar — Curriculum & Progress */}
+        <aside className="hidden border-r border-border bg-card/35 p-5 lg:sticky lg:top-16 lg:block lg:max-h-[calc(100dvh-4rem)] lg:overflow-y-auto">
           {renderCurriculumTree()}
         </aside>
 
-        {/* Center Column — Video Player + Lesson Details + Overview/Resources Tabs */}
-        <main className="min-w-0 p-4 sm:p-6 lg:p-8">
+        {/* Main Stage — Video Player + Lesson Details + Overview/Resources Tabs */}
+        <main className="min-w-0 px-4 py-5 sm:px-6 sm:py-6 lg:px-10 lg:py-8">
           {/* 16:9 ImageKit Signed HLS Video, Processing Placeholder, Empty State, or Paywall */}
           <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-border bg-[#030612] shadow-lg">
             {hasAccess && lesson.videoStatus === "processing" ? (
@@ -838,18 +853,39 @@ export function LessonPlayerShell({ course, lesson }: LessonPlayerShellProps) {
 
           {/* Overview / Resources Tabs */}
           <div className="mt-8 border-b border-border">
-            <div role="tablist" className="flex items-center gap-6">
+            <div
+              role="tablist"
+              aria-label="Lesson details"
+              className="flex items-center gap-6"
+            >
               {(["overview", "resources"] as const).map((tab) => {
                 const active = activeTab === tab;
+                const otherTab = tab === "overview" ? "resources" : "overview";
                 return (
                   <button
                     key={tab}
+                    ref={(el) => {
+                      tabRefs.current[tab] = el;
+                    }}
+                    id={`lesson-tab-${tab}`}
                     type="button"
                     role="tab"
+                    tabIndex={active ? 0 : -1}
                     aria-selected={active}
+                    aria-controls={`lesson-panel-${tab}`}
                     onClick={() => setActiveTab(tab)}
+                    onKeyDown={(event) => {
+                      if (
+                        event.key === "ArrowRight" ||
+                        event.key === "ArrowLeft"
+                      ) {
+                        event.preventDefault();
+                        setActiveTab(otherTab);
+                        tabRefs.current[otherTab]?.focus();
+                      }
+                    }}
                     className={cn(
-                      "relative pb-3 text-sm font-medium capitalize transition-colors cursor-pointer",
+                      "relative pb-3 text-sm font-medium capitalize transition-colors cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-t-md",
                       active
                         ? "text-foreground"
                         : "text-muted-foreground hover:text-foreground"
@@ -872,9 +908,14 @@ export function LessonPlayerShell({ course, lesson }: LessonPlayerShellProps) {
 
           {/* Tab Panel Content */}
           {!hasAccess ? (
-            <div className="mt-6 rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground">
+            <div
+              id={`lesson-panel-${activeTab}`}
+              role="tabpanel"
+              aria-labelledby={`lesson-tab-${activeTab}`}
+              className="mt-6 rounded-2xl border border-border bg-card p-6 text-sm text-muted-foreground"
+            >
               <div className="flex items-center gap-2 font-medium text-foreground">
-                <Lock className="size-4 text-primary" />
+                <Lock className="size-4 text-primary" aria-hidden="true" />
                 Lesson notes and resources are locked
               </div>
               <p className="mt-1.5 text-xs leading-relaxed">
@@ -884,7 +925,12 @@ export function LessonPlayerShell({ course, lesson }: LessonPlayerShellProps) {
               </p>
             </div>
           ) : activeTab === "overview" ? (
-            <div className="mt-6 space-y-6">
+            <div
+              id="lesson-panel-overview"
+              role="tabpanel"
+              aria-labelledby="lesson-tab-overview"
+              className="mt-6 space-y-6"
+            >
               {whatYouLearn.length > 0 && (
                 <div className="rounded-2xl border border-border bg-card p-5 sm:p-6">
                   <h2 className="text-sm font-semibold text-foreground">
@@ -925,7 +971,12 @@ export function LessonPlayerShell({ course, lesson }: LessonPlayerShellProps) {
               )}
             </div>
           ) : (
-            <div className="mt-6 space-y-3">
+            <div
+              id="lesson-panel-resources"
+              role="tabpanel"
+              aria-labelledby="lesson-tab-resources"
+              className="mt-6 space-y-3"
+            >
               {downloadError && (
                 <div
                   role="alert"
@@ -1020,94 +1071,6 @@ export function LessonPlayerShell({ course, lesson }: LessonPlayerShellProps) {
             </div>
           )}
         </main>
-
-        {/* Right Column — Your Progress Ring + Up Next Card */}
-        <aside className="border-t border-border bg-card/25 p-5 xl:border-l xl:border-t-0 xl:sticky xl:top-[3.75rem] xl:max-h-[calc(100vh-3.75rem)] xl:overflow-y-auto">
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-1">
-            {/* Your Progress Card */}
-            <div className="surface-panel rounded-2xl p-5">
-              <h2 className="text-sm font-semibold text-foreground">
-                Your progress
-              </h2>
-
-              <div className="mt-4 flex items-center gap-4">
-                <CircularProgressRing percentage={progressPct} />
-                <div>
-                  <p className="font-mono text-sm font-semibold tabular-nums text-foreground">
-                    {completedCount} of {flatLessons.length} lessons
-                  </p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    {progressPct === 100 ? "Course completed" : "Completed"}
-                  </p>
-                </div>
-              </div>
-
-              <Progress value={progressPct} className="mt-4" />
-            </div>
-
-            {/* Up Next Card */}
-            {nextLesson ? (
-              <div className="surface-panel rounded-2xl p-5">
-                <h2 className="text-sm font-semibold text-foreground">
-                  Up next
-                </h2>
-                <Link
-                  href={`/courses/${course.slug}/lessons/${nextLesson.slug}`}
-                  className="group mt-3.5 flex items-start justify-between gap-3 rounded-xl border border-border bg-background/60 p-3.5 transition-colors hover:border-border-strong hover:bg-card-elevated/70"
-                >
-                  <div className="flex min-w-0 items-start gap-3">
-                    <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-secondary text-primary">
-                      {canAccessLessonMock(
-                        accessMode,
-                        course.slug,
-                        nextLesson,
-                        ownedSingleSlugs
-                      ) ? (
-                        <PlayCircle className="size-4" strokeWidth={1.75} />
-                      ) : (
-                        <Lock
-                          className="size-3.5 text-muted-foreground"
-                          strokeWidth={1.75}
-                        />
-                      )}
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-semibold text-foreground group-hover:text-primary transition-colors">
-                        {nextLesson.globalIndex}. {nextLesson.title}
-                      </p>
-                      <p className="mt-0.5 font-mono text-[11px] tabular-nums text-muted-foreground">
-                        {nextLesson.duration}
-                      </p>
-                      <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
-                        {nextLesson.summary}
-                      </p>
-                    </div>
-                  </div>
-                  <ChevronRight className="mt-1 size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
-                </Link>
-              </div>
-            ) : (
-              <div className="surface-panel rounded-2xl p-5">
-                <h2 className="text-sm font-semibold text-foreground">
-                  End of course
-                </h2>
-                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-                  You&apos;ve reached the final lesson. Explore another course
-                  from your dashboard.
-                </p>
-                <Link
-                  href="/courses"
-                  className={cn(
-                    buttonVariants({ variant: "secondary", size: "sm" }),
-                    "mt-4 w-full"
-                  )}
-                >
-                  Browse all courses
-                </Link>
-              </div>
-            )}
-          </div>
-        </aside>
       </div>
     </div>
   );

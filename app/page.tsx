@@ -43,7 +43,7 @@ export default async function HomePage() {
 
       <main className="flex-1">
         {/* 1. Hero — Cinematic Rotating Globe + Interactive Course Player */}
-        <section className="dark relative isolate border-b border-border bg-background pt-52 pb-16 text-foreground sm:pt-64 sm:pb-24 lg:pt-72">
+        <section className="dark relative isolate border-b border-border bg-background pt-24 pb-16 text-foreground sm:pt-36 sm:pb-24 lg:pt-44">
           <HeroGlobeBackground />
 
           <div className="mx-auto max-w-6xl px-5 sm:px-8">
@@ -83,7 +83,7 @@ export default async function HomePage() {
             </div>
 
             <div id="preview-stage">
-              <HeroPlayerPreview />
+              <HeroPlayerPreview previewHref={freePreviewHref} />
             </div>
           </div>
         </section>

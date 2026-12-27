@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Image from "next/image";
+import Link from "next/link";
 import {
   CheckCircle2,
   Lock,
@@ -52,7 +53,11 @@ const PREVIEW_LESSONS: PreviewLesson[] = [
   },
 ];
 
-export function HeroPlayerPreview() {
+export function HeroPlayerPreview({
+  previewHref = "/courses",
+}: {
+  previewHref?: string;
+}) {
   const [selectedId, setSelectedId] = React.useState<string>(
     "idempotent-webhooks"
   );
@@ -61,7 +66,7 @@ export function HeroPlayerPreview() {
     PREVIEW_LESSONS.find((l) => l.id === selectedId) ?? PREVIEW_LESSONS[1];
 
   return (
-    <div className="relative mx-auto mt-20 w-full max-w-5xl sm:mt-28 lg:mt-36">
+    <div className="relative mx-auto mt-12 w-full max-w-5xl sm:mt-16 lg:mt-20">
       {/* Subtle outer frame rim echoing the floating app preview in landing-page-ref.png */}
       <div className="surface-panel panel-featured relative overflow-hidden rounded-2xl p-1.5 sm:p-2">
         <div className="overflow-hidden rounded-[0.875rem] border border-border bg-background/95">
@@ -107,9 +112,10 @@ export function HeroPlayerPreview() {
                     <button
                       key={lesson.id}
                       type="button"
+                      aria-pressed={isSelected}
                       onClick={() => setSelectedId(lesson.id)}
                       className={cn(
-                        "group flex w-full items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-all cursor-pointer",
+                        "group flex w-full items-start gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                         isSelected
                           ? "border-border-strong bg-primary/10 text-foreground"
                           : "border-transparent text-muted-foreground hover:bg-secondary/60 hover:text-foreground"
@@ -192,19 +198,24 @@ export function HeroPlayerPreview() {
                       </p>
                     </div>
                   ) : (
-                    <div className="flex flex-col items-center gap-2.5">
+                    <Link
+                      href={previewHref}
+                      aria-label={`Watch free preview: ${activeLesson.title}`}
+                      className="group/play flex flex-col items-center gap-2.5 rounded-2xl p-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
                       <span className="btn-luminous flex size-14 items-center justify-center rounded-full">
                         <Play
+                          aria-hidden="true"
                           className="ml-0.5 size-5 fill-current"
                           strokeWidth={1.75}
                         />
                       </span>
-                      <span className="rounded-full border border-white/15 bg-black/55 px-3 py-1 font-mono text-[11px] text-white/90 backdrop-blur-md">
+                      <span className="rounded-full border border-white/15 bg-black/55 px-3 py-1 font-mono text-[11px] text-white/90 backdrop-blur-md transition-colors group-hover/play:border-white/30">
                         {activeLesson.status === "completed"
                           ? "Completed · Rewatch in 1080p HLS"
                           : `Resume at ${activeLesson.resumeAt} · 1080p HLS`}
                       </span>
-                    </div>
+                    </Link>
                   )}
                 </div>
 

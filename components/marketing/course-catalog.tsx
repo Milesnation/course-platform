@@ -46,11 +46,11 @@ export async function CourseCatalog() {
         {featured.length === 0 ? (
           <div className="mt-10 rounded-2xl border border-border bg-card p-12 text-center">
             <p className="text-base font-medium text-foreground">
-              New courses are coming soon
+              New courses are in production
             </p>
             <p className="mt-1.5 text-sm text-muted-foreground">
-              Publish your first course in Admin Studio and it will appear here
-              automatically.
+              Self-paced courses with free preview lessons and source code will
+              appear here as soon as they launch.
             </p>
           </div>
         ) : (
