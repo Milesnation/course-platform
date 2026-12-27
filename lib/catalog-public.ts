@@ -117,7 +117,9 @@ export interface LessonPlayerData extends PublicLessonSummary {
   /** Stored playback resume timestamp in seconds for the authenticated student */
   initialWatchedSeconds?: number;
   youtubeId?: string;
-  /** Short-lived signed ImageKit video URL (only serialized when authorizedOnServer is true) */
+  /** Unsigned base ImageKit HLS manifest URL (signed per-request via /api/media/sign-video) */
+  hlsManifestUrl?: string;
+  /** Short-lived signed ImageKit direct video fallback URL (only serialized when authorizedOnServer is true) */
   signedVideoUrl?: string;
   whatYouLearn?: string[];
   markdownNotes?: string;

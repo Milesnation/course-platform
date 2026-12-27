@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  buildLessonHlsManifestUrl,
   createImageKitUploadAuth,
+  createSignedImageKitUrl,
+  HLS_STREAMING_RESOLUTIONS,
   ImageKitUploadValidationError,
   isAllowedLessonAttachmentPath,
   isAllowedLessonMediaUrl,
@@ -205,6 +208,52 @@ describe("ImageKit upload policies and path validation", () => {
         lessonId
       )
     ).toBe(false);
+  });
+
+  it("builds HLS manifest URLs and signs HLS query strings without percent-encoding '?'", () => {
+    vi.stubEnv("NEXT_PUBLIC_IMAGEKIT_PUBLIC_KEY", "public_test_key");
+    vi.stubEnv(
+      "NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT",
+      "https://ik.imagekit.io/meridian_demo"
+    );
+    vi.stubEnv("IMAGEKIT_PRIVATE_KEY", "private_test_key");
+
+    const lessonVideoPath = `/private/videos/${courseId}/${lessonId}/lesson.mp4`;
+    const manifestUrl = buildLessonHlsManifestUrl(lessonVideoPath);
+
+    expect(manifestUrl).toBe(
+      `https://ik.imagekit.io/meridian_demo${lessonVideoPath}/ik-master.m3u8?tr=${HLS_STREAMING_RESOLUTIONS}`
+    );
+    expect(buildLessonHlsManifestUrl("youtube:Sklc_fQBmcs")).toBeNull();
+    expect(buildLessonHlsManifestUrl(null)).toBeNull();
+
+    // Passing query params + stale ik-s/ik-t must preserve `tr` as a real query parameter
+    // (never percent-encoding `?` as `%3F`) and replace old signatures cleanly.
+    const signedManifest = createSignedImageKitUrl({
+      path: `${lessonVideoPath}/ik-master.m3u8?tr=${HLS_STREAMING_RESOLUTIONS}&ik-t=1&ik-s=stale`,
+      expiresInSeconds: 300,
+    });
+
+    expect(signedManifest).not.toContain("%3F");
+    const parsed = new URL(signedManifest);
+    expect(parsed.pathname).toBe(
+      `/meridian_demo${lessonVideoPath}/ik-master.m3u8`
+    );
+    expect(parsed.searchParams.get("tr")).toBe(HLS_STREAMING_RESOLUTIONS);
+    expect(parsed.searchParams.get("ik-s")).toBeTruthy();
+    expect(parsed.searchParams.get("ik-s")).not.toBe("stale");
+    expect(parsed.searchParams.get("ik-t")).toBeTruthy();
+    expect(parsed.searchParams.getAll("ik-s")).toHaveLength(1);
+    expect(parsed.searchParams.getAll("ik-t")).toHaveLength(1);
+
+    const signedAttachment = createSignedImageKitUrl({
+      path: `/private/attachments/${courseId}/${lessonId}/guide.pdf`,
+      expiresInSeconds: 120,
+      attachment: true,
+    });
+    const parsedAttachment = new URL(signedAttachment);
+    expect(parsedAttachment.searchParams.get("ik-attachment")).toBe("true");
+    expect(parsedAttachment.searchParams.get("ik-s")).toBeTruthy();
   });
 });
 

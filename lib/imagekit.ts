@@ -268,8 +268,29 @@ export function resolvePublicMediaUrl(
   return fallback;
 }
 
+export const HLS_STREAMING_RESOLUTIONS = "sr-360_480_720_1080";
+
 /**
- * Generates a short-lived signed ImageKit URL for private videos or attachments.
+ * Builds the unsigned base ImageKit HLS master manifest URL for a private lesson video.
+ * The client-side HLS player passes this URL (and every variant playlist / segment URL
+ * under it) through `POST /api/media/sign-video` before fetching.
+ */
+export function buildLessonHlsManifestUrl(
+  lessonVideoPath: string | null | undefined
+): string | null {
+  const endpoint = getImageKitUrlEndpoint();
+  const relativePath = extractImageKitRelativePath(lessonVideoPath);
+  if (!endpoint || !relativePath) return null;
+  return `${endpoint}${relativePath}/ik-master.m3u8?tr=${HLS_STREAMING_RESOLUTIONS}`;
+}
+
+/**
+ * Generates a short-lived signed ImageKit URL for private videos, HLS manifests/segments,
+ * or downloadable attachments.
+ *
+ * Splits any query string (e.g. `?tr=sr-360_480_720_1080`) into `queryParameters`
+ * rather than embedding `?` in `src` (which `@imagekit/nodejs` would percent-encode),
+ * and strips any stale `ik-s` / `ik-t` signature parameters before re-signing.
  */
 export function createSignedImageKitUrl(params: {
   path: string;
@@ -281,19 +302,34 @@ export function createSignedImageKitUrl(params: {
     throw new Error("NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT is not configured.");
   }
 
-  const normalizedPath = params.path.startsWith("/")
-    ? params.path
-    : `/${params.path}`;
+  const rawPath = params.path.startsWith("/") ? params.path : `/${params.path}`;
+  const queryIdx = rawPath.indexOf("?");
+  const pathname = queryIdx >= 0 ? rawPath.slice(0, queryIdx) : rawPath;
+  const rawQuery = queryIdx >= 0 ? rawPath.slice(queryIdx + 1) : "";
+
+  const queryParameters: Record<string, string> = {};
+  if (rawQuery) {
+    const searchParams = new URLSearchParams(rawQuery);
+    searchParams.forEach((value, key) => {
+      if (key !== "ik-s" && key !== "ik-t") {
+        queryParameters[key] = value;
+      }
+    });
+  }
+
+  if (params.attachment) {
+    queryParameters["ik-attachment"] = "true";
+  }
+
+  const hasQueryParams = Object.keys(queryParameters).length > 0;
 
   const client = getImageKitClient();
   return client.helper.buildSrc({
     urlEndpoint: endpoint,
-    src: normalizedPath,
+    src: pathname,
     signed: true,
     expiresIn: params.expiresInSeconds ?? 300,
-    ...(params.attachment
-      ? { queryParameters: { "ik-attachment": "true" } }
-      : {}),
+    ...(hasQueryParams ? { queryParameters } : {}),
   });
 }
 

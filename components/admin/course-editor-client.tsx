@@ -24,6 +24,7 @@ import {
   type ImageKitUploadResult,
 } from "@/components/admin/imagekit-uploader";
 import { SortableCurriculumTree } from "@/components/admin/sortable-curriculum-tree";
+import { HlsVideoPlayer } from "@/components/platform/hls-video-player";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -752,6 +753,16 @@ export function CourseEditorClient({
   const isSelectedImageKitVideo = Boolean(
     selectedLesson?.videoPath && !selectedLesson.videoPath.startsWith("youtube:")
   );
+  const selectedHlsManifestUrl = React.useMemo(() => {
+    const endpoint = process.env.NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT?.trim().replace(
+      /\/+$/,
+      ""
+    );
+    const path = selectedLesson?.videoPath?.trim();
+    if (!endpoint || !path || path.startsWith("youtube:")) return undefined;
+    const normalized = path.startsWith("/") ? path : `/${path}`;
+    return `${endpoint}${normalized}/ik-master.m3u8?tr=sr-360_480_720_1080`;
+  }, [selectedLesson?.videoPath]);
   const selectedYoutubeId =
     selectedLesson?.videoPath?.startsWith("youtube:")
       ? selectedLesson.videoPath.slice("youtube:".length)
@@ -1357,18 +1368,44 @@ export function CourseEditorClient({
                         Lesson video (ImageKit Private)
                       </span>
                     </div>
-                    <Badge
-                      variant={
-                        selectedLesson.videoStatus === "ready"
-                          ? "success"
-                          : selectedLesson.videoStatus === "processing"
-                            ? "warning"
-                            : "outline"
-                      }
-                      className="text-[10px] capitalize"
-                    >
-                      {selectedLesson.videoStatus}
-                    </Badge>
+                    <div className="flex items-center gap-2">
+                      {(selectedLesson.videoStatus === "processing" ||
+                        selectedLesson.videoStatus === "failed") &&
+                        selectedLesson.videoPath && (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            disabled={savingLesson}
+                            onClick={() =>
+                              void persistLessonPatch(
+                                selectedLesson.id,
+                                { videoStatus: "ready" },
+                                "Video marked as ready"
+                              )
+                            }
+                            className="h-6 px-2 text-[11px]"
+                          >
+                            Mark ready
+                          </Button>
+                        )}
+                      <Badge
+                        variant={
+                          selectedLesson.videoStatus === "ready"
+                            ? "success"
+                            : selectedLesson.videoStatus === "processing"
+                              ? "warning"
+                              : "outline"
+                        }
+                        className={cn(
+                          "text-[10px] capitalize",
+                          selectedLesson.videoStatus === "failed" &&
+                            "border-destructive/40 bg-destructive/10 text-destructive"
+                        )}
+                      >
+                        {selectedLesson.videoStatus}
+                      </Badge>
+                    </div>
                   </div>
 
                   <ImageKitUploader
@@ -1419,13 +1456,12 @@ export function CourseEditorClient({
                       </div>
 
                       {signedPreviewUrl && (
-                        <div className="overflow-hidden rounded-lg border border-border bg-black">
-                          <video
-                            key={signedPreviewUrl}
-                            src={signedPreviewUrl}
-                            controls
-                            playsInline
-                            className="aspect-video w-full"
+                        <div className="relative aspect-video overflow-hidden rounded-lg border border-border bg-black">
+                          <HlsVideoPlayer
+                            key={`${selectedLesson.id}-${signedPreviewUrl}`}
+                            lessonId={selectedLesson.id}
+                            hlsManifestUrl={selectedHlsManifestUrl}
+                            fallbackSignedUrl={signedPreviewUrl}
                           />
                         </div>
                       )}

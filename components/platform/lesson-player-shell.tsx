@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { useDemoSession } from "@/components/demo-session-provider";
 import { CheckoutButton } from "@/components/platform/checkout-button";
+import { HlsVideoPlayer } from "@/components/platform/hls-video-player";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Badge } from "@/components/ui/badge";
 import { BrandMark } from "@/components/ui/brand-mark";
@@ -673,19 +674,18 @@ export function LessonPlayerShell({ course, lesson }: LessonPlayerShellProps) {
                   meantime.
                 </p>
               </div>
-            ) : hasAccess && lesson.signedVideoUrl ? (
-              <video
-                ref={videoRef}
-                key={lesson.signedVideoUrl}
-                src={lesson.signedVideoUrl}
+            ) : hasAccess && (lesson.hlsManifestUrl || lesson.signedVideoUrl) ? (
+              <HlsVideoPlayer
+                key={lesson.id}
+                lessonId={lesson.id}
+                hlsManifestUrl={lesson.hlsManifestUrl}
+                fallbackSignedUrl={lesson.signedVideoUrl}
                 poster={course.thumbnail}
-                controls
-                playsInline
+                videoRef={videoRef}
                 onLoadedMetadata={handleVideoLoadedMetadata}
                 onTimeUpdate={handleVideoTimeUpdate}
                 onPause={handleVideoPause}
                 onEnded={handleVideoEnded}
-                className="absolute inset-0 h-full w-full bg-black object-contain"
               />
             ) : hasAccess && lesson.youtubeId ? (
               <iframe
