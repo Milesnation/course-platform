@@ -2,12 +2,13 @@
 
 import * as React from "react";
 import {
-  IKVideoPlayer,
+  videoPlayer,
   type IKPlayerOptions,
-  type IKVideoPlayerRef,
+  type Player,
   type SourceOptions,
-} from "@imagekit/video-player/react";
+} from "@imagekit/video-player";
 import "@imagekit/video-player/styles.css";
+import { Loader2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface ImageKitVideoPlayerProps {
@@ -57,6 +58,40 @@ function isPrivateImageKitUrl(url: string): boolean {
   }
 }
 
+function buildHlsCheckUrl(rawUrl: string): string | null {
+  try {
+    const parsed = new URL(rawUrl);
+    if (!parsed.hostname.endsWith("imagekit.io")) return null;
+    const basePath = parsed.pathname.replace(/\/+$/, "");
+    parsed.pathname = `${basePath}/ik-master.m3u8`;
+    parsed.search = "";
+    parsed.searchParams.set("tr", "sr-360_480_720_1080");
+    return parsed.toString();
+  } catch {
+    return null;
+  }
+}
+
+function withOrigTrueParam(rawUrl: string): string {
+  try {
+    const parsed = new URL(rawUrl);
+    parsed.searchParams.set("tr", "orig-true");
+    return parsed.toString();
+  } catch {
+    const separator = rawUrl.includes("?") ? "&" : "?";
+    return `${rawUrl}${separator}tr=orig-true`;
+  }
+}
+
+/**
+ * Official `@imagekit/video-player` wrapper using Video.js's imperative DOM mount pattern.
+ *
+ * Runs a fast `HEAD` preflight before initializing `videoPlayer()`:
+ * - When ImageKit ABS HLS is available (200/202), mounts with HLS (`360p–1080p`) + seek thumbnails.
+ * - When ImageKit rejects video transformations (e.g. free-plan quota exceeded -> 403),
+ *   mounts once directly with `tr=orig-true` (zero video transformations) so playback
+ *   starts immediately with zero Video.js error flashes or mid-init dispose crashes.
+ */
 export function ImageKitVideoPlayer({
   src,
   lessonId,
@@ -71,9 +106,10 @@ export function ImageKitVideoPlayer({
   onEnded,
   className,
 }: ImageKitVideoPlayerProps) {
-  const playerRef = React.useRef<IKVideoPlayerRef>(null);
+  const containerRef = React.useRef<HTMLDivElement | null>(null);
+  const [ready, setReady] = React.useState(false);
 
-  // Keep latest callbacks in refs so memoized Video.js options never re-initialize the player
+  // Keep latest callbacks in refs so Video.js never re-initializes on parent re-renders
   const callbacksRef = React.useRef({
     initialWatchedSeconds,
     onTimeUpdate,
@@ -91,7 +127,7 @@ export function ImageKitVideoPlayer({
 
   const imagekitId = React.useMemo(() => resolveImageKitId(src), [src]);
 
-  // Sign every private resource (HLS manifest, seek thumbnails, auto-poster, etc.) on the server
+  // Sign every private resource (HLS manifest, seek thumbnails, orig-true MP4) on the server
   const signerFn = React.useCallback(
     async (url: string): Promise<string> => {
       if (!lessonId || !isPrivateImageKitUrl(url)) {
@@ -121,102 +157,56 @@ export function ImageKitVideoPlayer({
     [lessonId]
   );
 
-  const ikOptions = React.useMemo<IKPlayerOptions>(
-    () => ({
-      imagekitId,
-      abs: {
-        protocol: "hls",
-        sr: [360, 480, 720, 1080],
-      },
-      seekThumbnails: true,
-      hideContextMenu: Boolean(lessonId),
-      ...(lessonId ? { signerFn } : {}),
-    }),
-    [imagekitId, lessonId, signerFn]
-  );
-
-  const videoJsOptions = React.useMemo(
-    () => ({
-      controls: true,
-      autoplay: autoPlay,
-      fluid: true,
-      responsive: true,
-      aspectRatio: "16:9",
-      playsinline: true,
-      playbackRates: [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2],
-    }),
-    [autoPlay]
-  );
-
-  const source = React.useMemo<SourceOptions>(
-    () => ({
-      src,
-      ...(poster ? { poster: { src: poster } } : {}),
-      ...(title ? { info: { title, description: description ?? "" } } : {}),
-    }),
-    [src, poster, title, description]
-  );
-
-  // Wire Video.js events, resume seeking, and auto-pause/teardown on route exit or tab hide
   React.useEffect(() => {
-    let active = true;
-    let pollTimer: number | undefined;
-    let attachedPlayer: ReturnType<IKVideoPlayerRef["getPlayer"]> = null;
-    let hasRestoredTimestamp = false;
+    const container = containerRef.current;
+    if (!container) return;
 
-    const getDuration = (
-      player: NonNullable<ReturnType<IKVideoPlayerRef["getPlayer"]>>
-    ) => {
-      const dur = player.duration();
+    let active = true;
+    let player: Player | null = null;
+    let hasRestoredTimestamp = false;
+    const abortController = new AbortController();
+
+    const getDuration = (p: Player) => {
+      const dur = p.duration();
       return typeof dur === "number" && Number.isFinite(dur) && dur > 0
         ? dur
         : 0;
     };
 
-    const getTime = (
-      player: NonNullable<ReturnType<IKVideoPlayerRef["getPlayer"]>>
-    ) => {
-      const t = player.currentTime();
+    const getTime = (p: Player) => {
+      const t = p.currentTime();
       return typeof t === "number" && Number.isFinite(t) && t >= 0 ? t : 0;
     };
 
     const handleLoadedMetadata = () => {
-      if (!attachedPlayer || hasRestoredTimestamp) return;
+      if (!player || player.isDisposed() || hasRestoredTimestamp) return;
       hasRestoredTimestamp = true;
       const resumeAt = callbacksRef.current.initialWatchedSeconds;
-      const dur = getDuration(attachedPlayer);
+      const dur = getDuration(player);
       if (resumeAt > 2 && (dur === 0 || resumeAt < dur * 0.95)) {
-        attachedPlayer.currentTime(resumeAt);
+        player.currentTime(resumeAt);
       }
     };
 
     const handleTimeUpdate = () => {
-      if (!attachedPlayer) return;
-      callbacksRef.current.onTimeUpdate?.(
-        getTime(attachedPlayer),
-        getDuration(attachedPlayer)
-      );
+      if (!player || player.isDisposed()) return;
+      callbacksRef.current.onTimeUpdate?.(getTime(player), getDuration(player));
     };
 
     const handlePause = () => {
-      if (!attachedPlayer) return;
-      callbacksRef.current.onPause?.(
-        getTime(attachedPlayer),
-        getDuration(attachedPlayer)
-      );
+      if (!player || player.isDisposed()) return;
+      callbacksRef.current.onPause?.(getTime(player), getDuration(player));
     };
 
     const handleEnded = () => {
-      if (!attachedPlayer) return;
-      callbacksRef.current.onEnded?.(
-        getDuration(attachedPlayer) || getTime(attachedPlayer)
-      );
+      if (!player || player.isDisposed()) return;
+      callbacksRef.current.onEnded?.(getDuration(player) || getTime(player));
     };
 
     const pausePlayer = () => {
       try {
-        if (attachedPlayer && !attachedPlayer.isDisposed()) {
-          attachedPlayer.pause();
+        if (player && !player.isDisposed()) {
+          player.pause();
         }
       } catch {
         // Ignore pause errors during teardown
@@ -233,35 +223,120 @@ export function ImageKitVideoPlayer({
     window.addEventListener("pagehide", pausePlayer);
     window.addEventListener("beforeunload", pausePlayer);
 
-    const attach = () => {
-      if (!active) return;
-      const player = playerRef.current?.getPlayer();
-      if (!player || player.isDisposed()) {
-        pollTimer = window.setTimeout(attach, 50);
-        return;
+    const mountPlayer = async () => {
+      // Preflight whether ImageKit ABS HLS is available before initializing Video.js
+      let useAbs = false;
+      const hlsCheckUrl = buildHlsCheckUrl(src);
+      if (hlsCheckUrl) {
+        try {
+          const checkTarget = lessonId
+            ? await signerFn(hlsCheckUrl)
+            : hlsCheckUrl;
+          if (!active) return;
+          const res = await fetch(checkTarget, {
+            method: "HEAD",
+            signal: abortController.signal,
+          });
+          useAbs = res.ok || res.status === 202;
+        } catch {
+          useAbs = false;
+        }
       }
 
-      attachedPlayer = player;
+      if (!active) return;
+
+      // Create a fresh <video> owned strictly by Video.js, never reconciled by React
+      container.innerHTML = "";
+      const videoEl = document.createElement("video");
+      videoEl.className = "video-js vjs-default-skin";
+      videoEl.setAttribute("controls", "");
+      videoEl.setAttribute("playsinline", "");
+      videoEl.setAttribute("preload", "auto");
+      container.appendChild(videoEl);
+
+      const ikOptions: IKPlayerOptions = {
+        imagekitId,
+        ...(useAbs
+          ? {
+              abs: {
+                protocol: "hls",
+                sr: [360, 480, 720, 1080],
+              },
+              seekThumbnails: true,
+            }
+          : {
+              seekThumbnails: false,
+            }),
+        hideContextMenu: Boolean(lessonId),
+        ...(lessonId ? { signerFn } : {}),
+      };
+
+      const videoJsOptions = {
+        controls: true,
+        autoplay: autoPlay,
+        fluid: true,
+        responsive: true,
+        aspectRatio: "16:9",
+        playsinline: true,
+        playbackRates: [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2],
+      };
+
+      const effectiveSrc = useAbs ? src : withOrigTrueParam(src);
+      const source: SourceOptions = {
+        src: effectiveSrc,
+        ...(poster ? { poster: { src: poster } } : {}),
+        ...(title ? { info: { title, description: description ?? "" } } : {}),
+      };
+
+      player = videoPlayer(videoEl, ikOptions, videoJsOptions);
+
+      // Guard against @imagekit/video-player@1.0.0-beta.9 calling Video.js UI
+      // methods (e.g. getChild("BigPlayButton"), removeClass, poster, error)
+      // inside async .finally() callbacks after the player has been disposed.
+      const guardAfterDispose = <K extends keyof Player>(method: K) => {
+        const instance = player;
+        if (!instance) return;
+        const original = instance[method];
+        if (typeof original !== "function") return;
+        const bound = (original as (...args: unknown[]) => unknown).bind(
+          instance
+        );
+        (instance as unknown as Record<string, unknown>)[method as string] = (
+          ...args: unknown[]
+        ) => {
+          if (instance.isDisposed()) return undefined;
+          return bound(...args);
+        };
+      };
+
+      guardAfterDispose("getChild");
+      guardAfterDispose("addClass");
+      guardAfterDispose("removeClass");
+      guardAfterDispose("poster");
+      guardAfterDispose("error");
+      guardAfterDispose("options");
+
       if (getCurrentTimeRef) {
         getCurrentTimeRef.current = () =>
-          attachedPlayer && !attachedPlayer.isDisposed()
-            ? getTime(attachedPlayer)
-            : 0;
+          player && !player.isDisposed() ? getTime(player) : 0;
       }
 
       player.on("loadedmetadata", handleLoadedMetadata);
       player.on("timeupdate", handleTimeUpdate);
       player.on("pause", handlePause);
       player.on("ended", handleEnded);
+
+      player.src(source);
+      if (active) {
+        setReady(true);
+      }
     };
 
-    attach();
+    void mountPlayer();
 
     return () => {
       active = false;
-      if (pollTimer !== undefined) {
-        window.clearTimeout(pollTimer);
-      }
+      abortController.abort();
       document.removeEventListener("visibilitychange", handleVisibilityChange);
       window.removeEventListener("pagehide", pausePlayer);
       window.removeEventListener("beforeunload", pausePlayer);
@@ -270,16 +345,38 @@ export function ImageKitVideoPlayer({
         getCurrentTimeRef.current = null;
       }
 
-      if (attachedPlayer && !attachedPlayer.isDisposed()) {
-        attachedPlayer.off("loadedmetadata", handleLoadedMetadata);
-        attachedPlayer.off("timeupdate", handleTimeUpdate);
-        attachedPlayer.off("pause", handlePause);
-        attachedPlayer.off("ended", handleEnded);
+      if (player && !player.isDisposed()) {
+        player.off("loadedmetadata", handleLoadedMetadata);
+        player.off("timeupdate", handleTimeUpdate);
+        player.off("pause", handlePause);
+        player.off("ended", handleEnded);
         pausePlayer();
+        const toDispose = player;
+        // Defer dispose slightly if Video.js is still finishing synchronous ready hooks
+        window.setTimeout(() => {
+          try {
+            if (!toDispose.isDisposed()) {
+              toDispose.dispose();
+            }
+          } catch {
+            // Ignore teardown errors if DOM was already cleared
+          }
+        }, 0);
       }
-      attachedPlayer = null;
+      player = null;
+      container.innerHTML = "";
     };
-  }, [src, lessonId, getCurrentTimeRef]);
+  }, [
+    src,
+    imagekitId,
+    lessonId,
+    poster,
+    title,
+    description,
+    autoPlay,
+    signerFn,
+    getCurrentTimeRef,
+  ]);
 
   return (
     <div
@@ -288,12 +385,15 @@ export function ImageKitVideoPlayer({
         className
       )}
     >
-      <IKVideoPlayer
-        ref={playerRef}
-        ikOptions={ikOptions}
-        videoJsOptions={videoJsOptions}
-        source={source}
-      />
+      <div ref={containerRef} className="h-full w-full" />
+      {!ready && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/70"
+        >
+          <Loader2 className="size-6 animate-spin text-primary" />
+        </div>
+      )}
     </div>
   );
 }
