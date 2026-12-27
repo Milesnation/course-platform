@@ -26,9 +26,10 @@ function createInMemoryWebhookHarness() {
     { status: "processing" | "processed" | "failed"; errorMessage?: string }
   >();
   const entitlements: MockEntitlement[] = [];
-  const courseByProduct = new Map<string, string>([
-    ["prod_course_1", "course-uuid-1"],
-    ["prod_course_2", "course-uuid-2"],
+  const coursesByProduct = new Map<string, string[]>([
+    ["prod_course_1", ["course-uuid-1"]],
+    ["prod_course_2", ["course-uuid-2"]],
+    ["prod_shared", ["course-uuid-1", "course-uuid-2"]],
   ]);
   const customerToUser = new Map<string, string>();
   const emailToUser = new Map<string, string>([["student@example.com", "user-1"]]);
@@ -63,8 +64,8 @@ function createInMemoryWebhookHarness() {
     async linkPolarCustomerId(userId, polarCustomerId) {
       customerToUser.set(polarCustomerId, userId);
     },
-    async findCourseIdByPolarProductId(productId) {
-      return courseByProduct.get(productId) ?? null;
+    async findCourseIdsByPolarProductId(productId) {
+      return coursesByProduct.get(productId) ?? [];
     },
     async upsertOrderEntitlement(params) {
       const existing = entitlements.find(
@@ -197,6 +198,125 @@ describe("Polar webhook processor", () => {
     );
     expect(duplicate.status).toBe("deduplicated");
     expect(h.entitlements).toHaveLength(1);
+  });
+
+  it("accepts metadata.courseId only when bound to the purchased shared Polar product", async () => {
+    const h = createInMemoryWebhookHarness();
+    const payload = {
+      type: "order.paid",
+      data: {
+        id: "ord_shared_2",
+        product_id: "prod_shared",
+        total_amount: 2599,
+        metadata: {
+          userId: "user-1",
+          plan: "course",
+          courseId: "course-uuid-2",
+        },
+        customer: { id: "cus_1", external_id: "user-1" },
+      },
+    };
+
+    const result = await processPolarWebhookEvent(
+      { webhookId: "wh_shared_2", rawBody: JSON.stringify(payload), event: payload },
+      h.deps
+    );
+    expect(result.status).toBe("processed");
+    expect(h.entitlements[0]).toMatchObject({
+      userId: "user-1",
+      type: "course",
+      courseId: "course-uuid-2",
+      polarProductId: "prod_shared",
+      status: "active",
+      amountCents: 2599,
+    });
+  });
+
+  it("ignores mismatched metadata.courseId on a single-course product and preserves product lookup", async () => {
+    const h = createInMemoryWebhookHarness();
+    const payload = {
+      type: "order.paid",
+      data: {
+        id: "ord_mismatch_1",
+        product_id: "prod_course_1",
+        total_amount: 2500,
+        metadata: {
+          userId: "user-1",
+          plan: "course",
+          courseId: "course-uuid-2",
+        },
+        customer: { id: "cus_1", external_id: "user-1" },
+      },
+    };
+
+    const result = await processPolarWebhookEvent(
+      { webhookId: "wh_mismatch_1", rawBody: JSON.stringify(payload), event: payload },
+      h.deps
+    );
+    expect(result.status).toBe("processed");
+    expect(h.entitlements[0]).toMatchObject({
+      userId: "user-1",
+      type: "course",
+      courseId: "course-uuid-1",
+      polarProductId: "prod_course_1",
+      status: "active",
+    });
+  });
+
+  it("rejects ambiguous shared-product orders when metadata.courseId is missing or unbound and marks event failed", async () => {
+    const h = createInMemoryWebhookHarness();
+    const missingMetaPayload = {
+      type: "order.paid",
+      data: {
+        id: "ord_ambiguous_missing",
+        product_id: "prod_shared",
+        total_amount: 2599,
+        customer: { id: "cus_1", external_id: "user-1" },
+      },
+    };
+
+    await expect(
+      processPolarWebhookEvent(
+        {
+          webhookId: "wh_ambiguous_missing",
+          rawBody: JSON.stringify(missingMetaPayload),
+          event: missingMetaPayload,
+        },
+        h.deps
+      )
+    ).rejects.toThrow(/Ambiguous Polar product/);
+
+    expect(h.events.get("wh_ambiguous_missing")?.status).toBe("failed");
+    expect(h.entitlements).toHaveLength(0);
+
+    const unboundMetaPayload = {
+      type: "order.paid",
+      data: {
+        id: "ord_ambiguous_unbound",
+        product_id: "prod_shared",
+        total_amount: 2599,
+        metadata: {
+          userId: "user-1",
+          plan: "course",
+          courseId: "course-uuid-unrelated",
+        },
+        customer: { id: "cus_1", external_id: "user-1" },
+      },
+    };
+
+    await expect(
+      processPolarWebhookEvent(
+        {
+          webhookId: "wh_ambiguous_unbound",
+          rawBody: JSON.stringify(unboundMetaPayload),
+          event: unboundMetaPayload,
+        },
+        h.deps
+      )
+    ).rejects.toThrow(/Ambiguous Polar product/);
+
+    expect(h.events.get("wh_ambiguous_unbound")?.status).toBe("failed");
+    expect(h.entitlements).toHaveLength(0);
   });
 
   it("handles Monthly lifecycle: active -> canceled (keeps period end) -> uncanceled -> revoked", async () => {

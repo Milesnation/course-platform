@@ -37,9 +37,9 @@ export interface FaqItem {
 
 export const siteConfig = {
   name: "MERIDIAN",
-  tagline: "Practical engineering courses built from production systems.",
+  tagline: "Focused online courses built for real-world results.",
   description:
-    "Self-paced video courses, production source code, and concise written guides.",
+    "Self-paced video courses, downloadable resources, and concise written guides.",
   navLinks: [
     { label: "Courses", href: "#courses" },
     { label: "Experience", href: "#experience" },
@@ -48,10 +48,10 @@ export const siteConfig = {
     { label: "FAQ", href: "#faq" },
   ],
   hero: {
-    headlineStart: "Master Modern Craft",
-    headlineAccent: "Ship Systems Faster",
+    headlineStart: "Master Modern Skills",
+    headlineAccent: "Learn Without Fluff",
     subtitle:
-      "Self-paced engineering courses with downloadable source code, clear written guides, and adaptive HD streaming.",
+      "Self-paced video courses with downloadable resources, clear written guides, and adaptive HD streaming.",
     primaryCta: "Explore Courses",
     secondaryCta: "Watch Free Preview",
   },
@@ -91,52 +91,52 @@ export const siteConfig = {
     {
       id: "marcus-chen",
       name: "Marcus Chen",
-      role: "Staff Full-Stack Engineer",
+      role: "Growth Strategist",
       company: "Linearity Labs",
       avatar: "/images/avatars/avatar-marcus.jpg",
-      courseTag: "Production Next.js & Postgres",
+      courseTag: "Marketing 2.0",
       quote:
-        "The webhook idempotency module saved our billing migration two weeks of edge-case bugs. Every lesson goes straight into real production trade-offs.",
+        "Every module cuts straight to practical frameworks you can apply the same week. Zero filler, crisp pacing, and notes I keep coming back to.",
     },
     {
       id: "elena-rostova",
       name: "Elena Rostova",
-      role: "Senior Design Engineer",
+      role: "Creative Director",
       company: "Kiteframe",
       avatar: "/images/avatars/avatar-elena.jpg",
-      courseTag: "Design Systems in Code",
+      courseTag: "The New Rules Of Content",
       quote:
-        "Finally a design systems course written by someone who maintains real Tailwind v4 tokens. We rebuilt our entire dark and light palette over a single weekend.",
+        "Finally a course platform designed for focus. I rebuilt our entire content workflow over a single weekend using the lessons and templates.",
     },
     {
       id: "devon-brooks",
       name: "Devon Brooks",
-      role: "Founding Engineer",
+      role: "Founder",
       company: "RelayHQ",
       avatar: "/images/avatars/avatar-devon.jpg",
       courseTag: "Lifetime Member",
       quote:
-        "Bought one course on Friday night, watched half before midnight, and upgraded to Lifetime on Saturday. Having Markdown notes and source zips right under the player is huge.",
+        "Bought one course on Friday night, watched half before midnight, and upgraded to Lifetime on Saturday. Having structured guides and downloads right under the player is huge.",
     },
     {
       id: "priya-nair",
       name: "Priya Nair",
-      role: "Principal Frontend Architect",
-      company: "Northbeam Cloud",
+      role: "Product Lead",
+      company: "Northbeam",
       avatar: "/images/avatars/avatar-priya.jpg",
-      courseTag: "Production Next.js & Postgres",
+      courseTag: "AI Workflows for Creators",
       quote:
-        "The Next.js 16 caching and Suspense mental model clicked immediately. It walks through real auth and dynamic data boundaries instead of skipping the hard parts.",
+        "Tight, actionable lessons that respect your time. I love being able to resume on another device at the exact second I paused.",
     },
     {
       id: "tomasz-kowalski",
       name: "Tomasz Kowalski",
-      role: "Indie SaaS Founder",
+      role: "Indie Founder",
       company: "MetricPulse",
       avatar: "/images/avatars/avatar-tomasz.jpg",
-      courseTag: "Applied AI Engineering",
+      courseTag: "Zero-Budget Launch Strategy",
       quote:
-        "Stopped guessing on prompt changes and wired up a proper eval harness after lesson four. Tight 12-minute lessons you can actually finish before standup.",
+        "Clear explanations, real examples, and bite-sized 10-minute lessons you can actually finish before your workday starts.",
     },
   ] satisfies DeveloperTestimonial[],
   instructor: {
@@ -144,12 +144,12 @@ export const siteConfig = {
     initials: "DM",
     role: "Founder & Instructor",
     avatar: "/images/avatars/miles.jpg" as string | null,
-    headline: "Taught directly from systems I ship in production",
-    bio: "Every course on Meridian is architected, coded, and recorded directly by me. Lessons stay tight and focused on real TypeScript, Postgres, and UI decisions you can reuse immediately.",
+    headline: "Practical lessons built from real-world experience",
+    bio: "Every course on Meridian is crafted and recorded with clarity in mind. Lessons stay tight, structured, and focused on real skills, playbooks, and frameworks you can apply immediately.",
     highlights: [
       "Focused 8–15 minute lessons",
-      "Downloadable source code & notes",
-      "Updated as frameworks evolve",
+      "Downloadable resources & notes",
+      "Updated as tools & practices evolve",
     ],
   },
   pricingTiers: [
@@ -163,7 +163,7 @@ export const siteConfig = {
         "Lifetime access to one course",
         "Free preview lessons before buying",
         "Adaptive 1080p streaming with resume",
-        "Source code, slides & written notes",
+        "Templates, slides & written notes",
       ],
     },
     {
@@ -190,7 +190,7 @@ export const siteConfig = {
       features: [
         "Every current and future course forever",
         "Auto-cancels any active monthly plan",
-        "All source repos, slides & Markdown guides",
+        "All templates, slides & written guides",
         "All future course updates included",
       ],
     },
@@ -216,9 +216,9 @@ export const siteConfig = {
     },
     {
       id: "source-code",
-      question: "Are source code files and written notes included?",
+      question: "Are downloadable resources and written notes included?",
       answer:
-        "Yes. Lessons include Markdown guides, downloadable source archives, and slides directly below the video player.",
+        "Yes. Lessons include structured written guides, downloadable files, templates, and slides directly below the video player.",
     },
     {
       id: "future-courses",

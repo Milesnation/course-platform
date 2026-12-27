@@ -115,7 +115,7 @@ export const courses = pgTable(
   },
   (table) => [
     uniqueIndex("courses_slug_uidx").on(table.slug),
-    uniqueIndex("courses_polar_product_id_uidx").on(table.polarProductId),
+    index("courses_polar_product_id_idx").on(table.polarProductId),
     index("courses_status_sort_idx").on(table.status, table.sortOrder),
   ]
 );

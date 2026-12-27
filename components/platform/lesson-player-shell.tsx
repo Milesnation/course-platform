@@ -671,18 +671,30 @@ export function LessonPlayerShell({ course, lesson }: LessonPlayerShellProps) {
         {/* Main Stage — Video Player + Lesson Details + Overview/Resources Tabs */}
         <main className="min-w-0 px-4 py-5 sm:px-6 sm:py-6 lg:px-10 lg:py-8">
           {/* 16:9 ImageKit Signed HLS Video, Processing Placeholder, Empty State, or Paywall */}
-          <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-border bg-[#030612] shadow-lg">
+          <div className="dark relative aspect-video w-full overflow-hidden rounded-2xl border border-border bg-[#040714] text-[#f1f5ff] shadow-lg">
             {hasAccess && lesson.videoStatus === "processing" ? (
-              <div className="flex h-full w-full flex-col items-center justify-center gap-2.5 p-6 text-center text-sm text-muted-foreground">
-                <Loader2 className="size-8 animate-spin text-primary" />
-                <p className="font-medium text-foreground">
-                  Video is being processed — check back shortly
-                </p>
-                <p className="max-w-sm text-xs text-muted-foreground">
-                  Adaptive streaming renditions are encoding on ImageKit. You
-                  can read the written notes and download resources below in the
-                  meantime.
-                </p>
+              <div className="relative flex h-full w-full flex-col items-center justify-center p-6 text-center">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={course.thumbnail}
+                  alt=""
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 h-full w-full scale-105 object-cover opacity-35 blur-md"
+                />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#040714]/60 via-[#040714]/72 to-[#040714]/88"
+                />
+                <div className="relative z-10 flex max-w-md flex-col items-center rounded-2xl border border-white/12 bg-[#070d20]/70 px-6 py-6 backdrop-blur-md sm:px-8 sm:py-7">
+                  <Loader2 className="size-7 animate-spin text-[#84a9ff]" />
+                  <h4 className="mt-3 text-lg font-semibold tracking-[-0.02em] text-[#f1f5ff] sm:text-xl">
+                    Video is being processed
+                  </h4>
+                  <h5 className="mt-2 text-xs leading-relaxed font-normal text-[#c5d4f0] sm:text-sm">
+                    Adaptive HD streaming is encoding right now. Check back
+                    shortly, or read the lesson notes below in the meantime.
+                  </h5>
+                </div>
               </div>
             ) : hasAccess && (lesson.videoSourceUrl || lesson.signedVideoUrl) ? (
               <ImageKitVideoPlayer
@@ -699,15 +711,39 @@ export function LessonPlayerShell({ course, lesson }: LessonPlayerShellProps) {
                 onEnded={handleVideoEnded}
               />
             ) : hasAccess ? (
-              <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-6 text-center text-sm text-muted-foreground">
-                <PlayCircle className="size-8 text-primary opacity-75" />
-                <p className="font-medium text-foreground">
-                  Video is being prepared
-                </p>
-                <p className="max-w-sm text-xs text-muted-foreground">
-                  This lesson does not have a published video yet. Check the
-                  written notes and resources below.
-                </p>
+              <div className="relative flex h-full w-full flex-col items-center justify-center p-6 text-center">
+                {/* Blurred course thumbnail backdrop */}
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={course.thumbnail}
+                  alt=""
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 h-full w-full scale-105 object-cover opacity-40 blur-md"
+                />
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#040714]/55 via-[#040714]/70 to-[#040714]/88"
+                />
+
+                <div className="relative z-10 flex max-w-md flex-col items-center rounded-2xl border border-white/14 bg-[#070d20]/65 px-6 py-6 shadow-2xl backdrop-blur-md sm:px-8 sm:py-7">
+                  <span className="inline-flex items-center gap-2 rounded-full border border-[#84a9ff]/30 bg-[#2f5cf2]/20 px-3 py-1 text-[11px] font-medium tracking-wide text-[#c7daff]">
+                    <span
+                      aria-hidden="true"
+                      className="size-1.5 rounded-full bg-[#84a9ff]"
+                    />
+                    Work in progress
+                  </span>
+
+                  <h4 className="mt-3.5 text-xl font-semibold tracking-[-0.02em] text-[#f1f5ff] sm:text-2xl">
+                    Coming Soon
+                  </h4>
+
+                  <h5 className="mt-2 text-xs leading-relaxed font-normal text-[#c5d4f0] sm:text-sm">
+                    This video lesson is currently in production and will be
+                    coming to the platform very soon. Explore the written guide
+                    and outline below in the meantime.
+                  </h5>
+                </div>
               </div>
             ) : (
               <div className="relative flex h-full w-full flex-col items-center justify-center p-6 text-center">

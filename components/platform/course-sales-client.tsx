@@ -426,7 +426,7 @@ export function CourseSalesClient({ course }: { course: PublicCourse }) {
                 </li>
                 <li className="flex items-center gap-2">
                   <Check className="size-3.5 text-primary shrink-0" />
-                  Written Markdown notes &amp; downloadable source code
+                  Written guides &amp; downloadable course resources
                 </li>
                 <li className="flex items-center gap-2">
                   <Check className="size-3.5 text-primary shrink-0" />

@@ -94,9 +94,9 @@ export default function SignUpPage() {
 
   return (
     <AuthHorizonShell
-      headlineStart="Start building with"
-      headlineAccent="production craft."
-      subtitle="Create your Meridian account to save lesson progress, access downloadable source code, and unlock courses anytime."
+      headlineStart="Start learning at"
+      headlineAccent="your own pace."
+      subtitle="Create your Meridian account to save lesson progress, access downloadable resources, and unlock courses anytime."
       topActionHref="/sign-in"
       topActionLabel="Sign in"
     >

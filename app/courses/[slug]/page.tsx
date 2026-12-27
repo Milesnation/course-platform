@@ -151,7 +151,7 @@ async function CourseSalesContent({
     polarProductId: dbCourse.polarProductId ?? "",
     status: dbCourse.status,
     level: normalizeLevel(dbCourse.level),
-    category: "Engineering",
+    category: "Course",
     topics: ["web-dev"],
     updatedAt: dbCourse.updatedAt.toLocaleDateString("en-US", {
       month: "short",

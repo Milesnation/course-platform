@@ -157,7 +157,7 @@ export function Testimonials({
       {/* Fixed-Width Avatar Selector Tabs (zero layout shift on hover or focus) */}
       <div
         role="tablist"
-        aria-label="Developer reviews"
+        aria-label="Student reviews"
         className="flex flex-wrap items-center justify-center gap-2.5"
       >
         {items.map((testimonial, index) => {

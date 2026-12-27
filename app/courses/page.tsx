@@ -8,7 +8,7 @@ import { getCachedPublishedCourses } from "@/lib/catalog-server";
 export const metadata: Metadata = {
   title: "Courses",
   description:
-    "Browse self-paced engineering courses with downloadable source code, Markdown guides, and free preview lessons.",
+    "Browse self-paced online courses with downloadable resources, written guides, and free preview lessons.",
 };
 
 async function CoursesCatalogServer() {

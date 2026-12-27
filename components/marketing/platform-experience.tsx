@@ -1,17 +1,17 @@
-import { CheckCircle2, FileCode2, Gauge } from "lucide-react";
+import { CheckCircle2, FileText, Gauge } from "lucide-react";
 
 const PILLARS = [
   {
     icon: Gauge,
     title: "Adaptive HD & instant resume",
     description:
-      "Stream smoothly in up to 1080p HLS with seek thumbnails, speed controls, and automatic resume at the exact second you paused.",
+      "Stream smoothly in up to 1080p HD with seek thumbnails, speed controls, and automatic resume at the exact second you paused.",
   },
   {
-    icon: FileCode2,
-    title: "Notes & downloadable code",
+    icon: FileText,
+    title: "Notes & downloadable files",
     description:
-      "Every lesson pairs video with structured Markdown guides, copyable code snippets, and private starter files right below the player.",
+      "Every lesson pairs video with structured written guides, templates, and downloadable resources right below the player.",
   },
   {
     icon: CheckCircle2,

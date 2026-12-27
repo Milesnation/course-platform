@@ -251,7 +251,7 @@ export default function SignInPage() {
     <AuthHorizonShell
       headlineStart="Pick up right where"
       headlineAccent="you left off."
-      subtitle="Resume your lessons at the exact timestamp you paused, with downloadable source code and written guides ready whenever you are."
+      subtitle="Resume your lessons at the exact timestamp you paused, with downloadable resources and written guides ready whenever you are."
       topActionHref="/sign-up"
       topActionLabel="Create account"
     >

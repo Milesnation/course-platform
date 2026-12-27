@@ -64,7 +64,7 @@ export interface PolarWebhookStore {
   findUserIdByPolarCustomerId(polarCustomerId: string): Promise<string | null>;
   findUserIdByEmail(email: string): Promise<string | null>;
   linkPolarCustomerId(userId: string, polarCustomerId: string): Promise<void>;
-  findCourseIdByPolarProductId(polarProductId: string): Promise<string | null>;
+  findCourseIdsByPolarProductId(polarProductId: string): Promise<string[]>;
   upsertOrderEntitlement(params: {
     userId: string;
     type: "course" | "lifetime";
@@ -245,9 +245,28 @@ export async function processPolarWebhookEvent(
             await store.markEntitlementRevokedById(sub.id);
           }
         } else {
-          const courseId =
-            (await store.findCourseIdByPolarProductId(productId)) ??
-            readMetadataString(order.metadata, "courseId");
+          // Validate metadata.courseId against the courses bound to the
+          // purchased Polar product so customer-supplied or mismatched IDs
+          // cannot override product ownership, and reject ambiguous shared
+          // products that lack a valid bound metadata.courseId.
+          const metadataCourseId = readMetadataString(
+            order.metadata,
+            "courseId"
+          );
+          const matchingCourseIds = productId
+            ? await store.findCourseIdsByPolarProductId(productId)
+            : [];
+
+          let courseId: string | null = null;
+          if (metadataCourseId && matchingCourseIds.includes(metadataCourseId)) {
+            courseId = metadataCourseId;
+          } else if (matchingCourseIds.length === 1) {
+            courseId = matchingCourseIds[0];
+          } else if (matchingCourseIds.length > 1) {
+            throw new Error(
+              `Ambiguous Polar product "${productId}" matches ${matchingCourseIds.length} courses and order ${order.id} does not include a valid bound courseId.`
+            );
+          }
 
           if (!courseId) {
             // Unmapped non-course product (e.g. future add-on); acknowledge safely.
@@ -458,12 +477,12 @@ export function createDrizzlePolarWebhookStore(): PolarWebhookStore {
         });
     },
 
-    async findCourseIdByPolarProductId(polarProductId) {
-      const row = await db.query.courses.findFirst({
+    async findCourseIdsByPolarProductId(polarProductId) {
+      const rows = await db.query.courses.findMany({
         where: eq(courses.polarProductId, polarProductId),
         columns: { id: true },
       });
-      return row?.id ?? null;
+      return rows.map((row) => row.id);
     },
 
     async upsertOrderEntitlement({

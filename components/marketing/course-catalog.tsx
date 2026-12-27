@@ -49,8 +49,8 @@ export async function CourseCatalog() {
               New courses are in production
             </p>
             <p className="mt-1.5 text-sm text-muted-foreground">
-              Self-paced courses with free preview lessons and source code will
-              appear here as soon as they launch.
+              Self-paced courses with free preview lessons and downloadable
+              resources will appear here as soon as they launch.
             </p>
           </div>
         ) : (
