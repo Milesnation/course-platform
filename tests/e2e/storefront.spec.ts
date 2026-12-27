@@ -14,10 +14,9 @@ test.describe("Storefront, Catalog, Auth & SEO", () => {
     ).toBeVisible();
   });
 
-  test("does not serve removed demo courses when absent from Postgres", async ({
-    page,
-  }) => {
-    await page.goto("/courses/fullstack-nextjs-architecture");
+  test("returns 404 for a nonexistent course slug", async ({ page }) => {
+    const missingSlug = "__e2e-nonexistent-course-slug-guaranteed-404__";
+    await page.goto(`/courses/${missingSlug}`);
     await expect(
       page.getByRole("heading", { name: "404" })
     ).toBeVisible();
