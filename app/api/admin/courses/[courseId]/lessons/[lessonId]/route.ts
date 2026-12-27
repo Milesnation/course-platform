@@ -5,6 +5,7 @@ import { lessons } from "@/db/schema";
 import { generateUniqueLessonSlug, isUuid } from "@/lib/admin-courses";
 import { requireAdminApi } from "@/lib/auth/admin-api";
 import { invalidateCourseCatalogCache } from "@/lib/cache-invalidation";
+import { isAllowedLessonVideoPath } from "@/lib/imagekit";
 
 const VALID_VIDEO_STATUSES = new Set(["none", "processing", "ready", "failed"]);
 
@@ -68,12 +69,28 @@ export async function PATCH(
       updates.videoStatus = "none";
     } else if (typeof body.videoPath === "string") {
       const trimmed = body.videoPath.trim();
-      updates.videoPath = trimmed.length > 0 ? trimmed : null;
       if (trimmed.length === 0) {
+        updates.videoPath = null;
         updates.videoStatus = "none";
-      } else if (body.videoStatus === undefined) {
-        updates.videoStatus = "ready";
+      } else {
+        if (!isAllowedLessonVideoPath(trimmed, courseId, lessonId)) {
+          return NextResponse.json(
+            {
+              error: `videoPath must start with /private/videos/${courseId}/${lessonId}/`,
+            },
+            { status: 400 }
+          );
+        }
+        updates.videoPath = trimmed;
+        if (body.videoStatus === undefined) {
+          updates.videoStatus = "ready";
+        }
       }
+    } else if (body.videoPath !== undefined) {
+      return NextResponse.json(
+        { error: "videoPath must be a string or null." },
+        { status: 400 }
+      );
     }
 
     if (

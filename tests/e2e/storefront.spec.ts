@@ -21,22 +21,65 @@ test.describe("Storefront, Preview Gating, Auth & SEO", () => {
       page.getByRole("heading", { name: "Course curriculum" })
     ).toBeVisible();
 
-    const jsonLd = await page
+    const jsonLdScripts = await page
       .locator('script[type="application/ld+json"]')
-      .first()
-      .textContent();
-    expect(jsonLd).toContain('"@type":"Course"');
-    expect(jsonLd).toContain('"@type":"Offer"');
+      .allTextContents();
+
+    const parsedBlocks = jsonLdScripts.flatMap((raw) => {
+      if (!raw.trim()) return [];
+      const data = JSON.parse(raw) as
+        | Record<string, unknown>
+        | Array<Record<string, unknown>>;
+      if (Array.isArray(data)) return data;
+      if (Array.isArray(data["@graph"])) {
+        return data["@graph"] as Array<Record<string, unknown>>;
+      }
+      return [data];
+    });
+
+    const courseJsonLd = parsedBlocks.find(
+      (block) =>
+        block["@type"] === "Course" ||
+        (Array.isArray(block["@type"]) && block["@type"].includes("Course"))
+    );
+
+    expect(
+      courseJsonLd,
+      'Expected a JSON-LD script block with "@type": "Course"'
+    ).toBeDefined();
+
+    const offers = courseJsonLd?.offers;
+    const offerList = Array.isArray(offers) ? offers : offers ? [offers] : [];
+    const hasOffer = offerList.some(
+      (offer) =>
+        typeof offer === "object" &&
+        offer !== null &&
+        (offer as Record<string, unknown>)["@type"] === "Offer"
+    );
+    expect(
+      hasOffer,
+      'Expected the Course JSON-LD block to include an "@type": "Offer" entry'
+    ).toBe(true);
   });
 
   test("logged-out visitor can watch free preview lesson and hits paywall on paid lesson", async ({
     page,
   }) => {
     // Free preview lesson
+    const meResponsePromise = page
+      .waitForResponse((res) => res.url().includes("/api/me"), {
+        timeout: 10_000,
+      })
+      .catch(() => null);
     await page.goto(
       "/courses/fullstack-nextjs-architecture/lessons/course-architecture-overview"
     );
+    await meResponsePromise;
     await expect(page.getByText("Free Preview").first()).toBeVisible();
+    await expect(page.locator("main video, main iframe").first()).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Lesson notes" })
+    ).toBeVisible();
     await expect(
       page.getByRole("heading", { name: "Unlock this lesson" })
     ).toHaveCount(0);

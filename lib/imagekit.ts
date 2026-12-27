@@ -13,8 +13,80 @@ export interface ImageKitUploadPolicy {
   accept: string;
 }
 
+export class ImageKitUploadValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "ImageKitUploadValidationError";
+  }
+}
+
 const UUID_REGEX =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function extractRawUrlPathname(rawUrl: string): string | null {
+  const match = rawUrl
+    .trim()
+    .match(/^[a-zA-Z][a-zA-Z\d+\-.]*:\/\/[^/?#\\]*([^?#]*)/);
+  return match ? match[1] || "/" : null;
+}
+
+function hasPathTraversal(value: string): boolean {
+  let current = value;
+  for (let i = 0; i < 3; i += 1) {
+    if (
+      current.includes("..") ||
+      current.includes("\\") ||
+      current.includes("\0")
+    ) {
+      return true;
+    }
+    let decoded: string;
+    try {
+      decoded = decodeURIComponent(current);
+    } catch {
+      return true;
+    }
+    if (decoded === current) break;
+    current = decoded;
+  }
+  return (
+    current.includes("..") ||
+    current.includes("\\") ||
+    current.includes("\0")
+  );
+}
+
+export function isAllowedLessonVideoPath(
+  filePath: string,
+  courseId: string,
+  lessonId: string
+): boolean {
+  if (!UUID_REGEX.test(courseId) || !UUID_REGEX.test(lessonId)) return false;
+  const expectedPrefix = `/private/videos/${courseId}/${lessonId}/`;
+  return (
+    filePath.startsWith(expectedPrefix) &&
+    filePath.length > expectedPrefix.length &&
+    !filePath.includes("?") &&
+    !filePath.includes("#") &&
+    !hasPathTraversal(filePath)
+  );
+}
+
+export function isAllowedLessonAttachmentPath(
+  filePath: string,
+  courseId: string,
+  lessonId: string
+): boolean {
+  if (!UUID_REGEX.test(courseId) || !UUID_REGEX.test(lessonId)) return false;
+  const expectedPrefix = `/private/attachments/${courseId}/${lessonId}/`;
+  return (
+    filePath.startsWith(expectedPrefix) &&
+    filePath.length > expectedPrefix.length &&
+    !filePath.includes("?") &&
+    !filePath.includes("#") &&
+    !hasPathTraversal(filePath)
+  );
+}
 
 export function getImageKitPublicKey(): string {
   return process.env.NEXT_PUBLIC_IMAGEKIT_PUBLIC_KEY?.trim() ?? "";
@@ -76,10 +148,14 @@ export function resolveUploadPolicy(params: {
       };
     case "lesson_video": {
       if (!courseId || !UUID_REGEX.test(courseId)) {
-        throw new Error("Valid courseId is required for lesson video uploads.");
+        throw new ImageKitUploadValidationError(
+          "Valid courseId is required for lesson video uploads."
+        );
       }
       if (!lessonId || !UUID_REGEX.test(lessonId)) {
-        throw new Error("Valid lessonId is required for lesson video uploads.");
+        throw new ImageKitUploadValidationError(
+          "Valid lessonId is required for lesson video uploads."
+        );
       }
       return {
         folder: `/private/videos/${courseId}/${lessonId}`,
@@ -90,10 +166,14 @@ export function resolveUploadPolicy(params: {
     }
     case "attachment": {
       if (!courseId || !UUID_REGEX.test(courseId)) {
-        throw new Error("Valid courseId is required for attachment uploads.");
+        throw new ImageKitUploadValidationError(
+          "Valid courseId is required for attachment uploads."
+        );
       }
       if (!lessonId || !UUID_REGEX.test(lessonId)) {
-        throw new Error("Valid lessonId is required for attachment uploads.");
+        throw new ImageKitUploadValidationError(
+          "Valid lessonId is required for attachment uploads."
+        );
       }
       return {
         folder: `/private/attachments/${courseId}/${lessonId}`,
@@ -133,6 +213,7 @@ export function createImageKitUploadAuth(params: {
     folder: policy.folder,
     isPrivateFile: policy.isPrivateFile,
     maxFileSizeBytes: policy.maxFileSizeBytes,
+    accept: policy.accept,
   };
 }
 
@@ -220,21 +301,41 @@ export function createSignedImageKitUrl(params: {
  * Pure signing-oracle protection: verifies that a requested media URL belongs strictly
  * to the configured ImageKit endpoint AND starts with the target lesson's `videoPath`
  * (allowing either the exact file or HLS manifest/segments under `${videoPath}/...`),
- * blocking path traversal (`..`), foreign hosts, or other lessons' paths.
+ * blocking raw and percent-encoded path traversal (`..`, `%2e%2e`), backslashes,
+ * foreign hosts, or other lessons' paths.
+ *
+ * Returns the validated normalized relative path (with original query string) to sign,
+ * or null if the URL is rejected.
  */
-export function isAllowedLessonMediaUrl(params: {
+export function resolveAllowedLessonMediaPath(params: {
   requestedUrl: string;
   lessonVideoPath: string;
   urlEndpoint: string;
-}): boolean {
+}): string | null {
   const endpoint = params.urlEndpoint.trim().replace(/\/+$/, "");
-  if (!endpoint) return false;
+  if (!endpoint) return null;
 
   const normalizedLessonPath = params.lessonVideoPath.startsWith("/")
     ? params.lessonVideoPath.split("?")[0]
     : `/${params.lessonVideoPath.split("?")[0]}`;
 
-  if (!normalizedLessonPath || normalizedLessonPath === "/") return false;
+  if (
+    !normalizedLessonPath ||
+    normalizedLessonPath === "/" ||
+    hasPathTraversal(normalizedLessonPath)
+  ) {
+    return null;
+  }
+
+  const beforeQuery = params.requestedUrl.trim().split(/[?#]/, 1)[0];
+  if (beforeQuery.includes("\\")) {
+    return null;
+  }
+
+  const rawPath = extractRawUrlPathname(beforeQuery);
+  if (!rawPath || hasPathTraversal(rawPath)) {
+    return null;
+  }
 
   let parsedRequested: URL;
   let parsedEndpoint: URL;
@@ -242,28 +343,40 @@ export function isAllowedLessonMediaUrl(params: {
     parsedRequested = new URL(params.requestedUrl);
     parsedEndpoint = new URL(endpoint);
   } catch {
-    return false;
+    return null;
   }
 
-  if (parsedRequested.origin !== parsedEndpoint.origin) return false;
+  if (parsedRequested.origin !== parsedEndpoint.origin) return null;
 
   const endpointPrefix = parsedEndpoint.pathname.replace(/\/+$/, "");
-  const rawPathname = parsedRequested.pathname;
+  const normalizedPathname = parsedRequested.pathname;
 
-  if (rawPathname.includes("..") || rawPathname.includes("\\")) {
-    return false;
+  if (hasPathTraversal(normalizedPathname)) {
+    return null;
   }
 
-  if (endpointPrefix && !rawPathname.startsWith(`${endpointPrefix}/`)) {
-    return false;
+  if (endpointPrefix && !normalizedPathname.startsWith(`${endpointPrefix}/`)) {
+    return null;
   }
 
   const relativePath = endpointPrefix
-    ? rawPathname.slice(endpointPrefix.length)
-    : rawPathname;
+    ? normalizedPathname.slice(endpointPrefix.length)
+    : normalizedPathname;
 
-  return (
-    relativePath === normalizedLessonPath ||
-    relativePath.startsWith(`${normalizedLessonPath}/`)
-  );
+  if (
+    relativePath !== normalizedLessonPath &&
+    !relativePath.startsWith(`${normalizedLessonPath}/`)
+  ) {
+    return null;
+  }
+
+  return `${relativePath}${parsedRequested.search}`;
+}
+
+export function isAllowedLessonMediaUrl(params: {
+  requestedUrl: string;
+  lessonVideoPath: string;
+  urlEndpoint: string;
+}): boolean {
+  return resolveAllowedLessonMediaPath(params) !== null;
 }

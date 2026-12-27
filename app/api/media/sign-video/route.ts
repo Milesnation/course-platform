@@ -10,7 +10,7 @@ import {
   extractImageKitRelativePath,
   getImageKitUrlEndpoint,
   isImageKitConfigured,
-  isAllowedLessonMediaUrl,
+  resolveAllowedLessonMediaPath,
 } from "@/lib/imagekit";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
@@ -83,19 +83,18 @@ export async function POST(request: Request) {
     let pathToSign = relativePath;
     if (requestedUrl) {
       const endpoint = getImageKitUrlEndpoint();
-      if (
-        !isAllowedLessonMediaUrl({
-          requestedUrl,
-          lessonVideoPath: relativePath,
-          urlEndpoint: endpoint,
-        })
-      ) {
+      const allowedPath = resolveAllowedLessonMediaPath({
+        requestedUrl,
+        lessonVideoPath: relativePath,
+        urlEndpoint: endpoint,
+      });
+      if (!allowedPath) {
         return NextResponse.json(
           { error: "Requested media URL does not belong to this lesson." },
           { status: 403 }
         );
       }
-      pathToSign = requestedUrl.slice(endpoint.length);
+      pathToSign = allowedPath;
     }
 
     if (!lesson.isFreePreview) {

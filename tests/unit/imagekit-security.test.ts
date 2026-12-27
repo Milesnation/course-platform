@@ -1,5 +1,13 @@
-import { describe, expect, it } from "vitest";
-import { isAllowedLessonMediaUrl } from "@/lib/imagekit";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import {
+  createImageKitUploadAuth,
+  ImageKitUploadValidationError,
+  isAllowedLessonAttachmentPath,
+  isAllowedLessonMediaUrl,
+  isAllowedLessonVideoPath,
+  resolveAllowedLessonMediaPath,
+  resolveUploadPolicy,
+} from "@/lib/imagekit";
 import { checkRateLimit } from "@/lib/rate-limit";
 
 describe("ImageKit signing-oracle protection", () => {
@@ -7,21 +15,38 @@ describe("ImageKit signing-oracle protection", () => {
   const lessonVideoPath = "/private/videos/course-1/lesson-1/master.mp4";
 
   it("allows the exact lesson video URL and HLS manifest/segments under it", () => {
-    expect(
-      isAllowedLessonMediaUrl({
-        requestedUrl: `${endpoint}${lessonVideoPath}`,
-        lessonVideoPath,
-        urlEndpoint: endpoint,
-      })
-    ).toBe(true);
+    const exactUrl = `${endpoint}${lessonVideoPath}`;
+    const manifestUrl = `${endpoint}${lessonVideoPath}/ik-master.m3u8?tr=sr-360_480_720_1080`;
 
     expect(
       isAllowedLessonMediaUrl({
-        requestedUrl: `${endpoint}${lessonVideoPath}/ik-master.m3u8?tr=sr-360_480_720_1080`,
+        requestedUrl: exactUrl,
         lessonVideoPath,
         urlEndpoint: endpoint,
       })
     ).toBe(true);
+    expect(
+      resolveAllowedLessonMediaPath({
+        requestedUrl: exactUrl,
+        lessonVideoPath,
+        urlEndpoint: endpoint,
+      })
+    ).toBe(lessonVideoPath);
+
+    expect(
+      isAllowedLessonMediaUrl({
+        requestedUrl: manifestUrl,
+        lessonVideoPath,
+        urlEndpoint: endpoint,
+      })
+    ).toBe(true);
+    expect(
+      resolveAllowedLessonMediaPath({
+        requestedUrl: manifestUrl,
+        lessonVideoPath,
+        urlEndpoint: endpoint,
+      })
+    ).toBe(`${lessonVideoPath}/ik-master.m3u8?tr=sr-360_480_720_1080`);
   });
 
   it("rejects other lessons' videos, path traversal, and foreign hosts", () => {
@@ -55,6 +80,130 @@ describe("ImageKit signing-oracle protection", () => {
         lessonVideoPath,
         urlEndpoint: endpoint,
       })
+    ).toBe(false);
+  });
+
+  it("rejects percent-encoded %2e%2e traversal segments and traversal that stays under the lesson prefix after URL normalization", () => {
+    const encodedEscapeUrl = `${endpoint}${lessonVideoPath}/%2e%2e/lesson-2/master.mp4`;
+    const encodedUpperUrl = `${endpoint}${lessonVideoPath}/subdir/%2E%2E/ik-master.m3u8`;
+    const inPrefixTraversalUrl = `${endpoint}${lessonVideoPath}/subdir/../ik-master.m3u8`;
+
+    // Sanity check: WHATWG URL normalization resolves inPrefixTraversalUrl back under the lesson prefix,
+    // so rejection must come from the explicit traversal guard rather than prefix matching alone.
+    expect(new URL(inPrefixTraversalUrl).pathname).toBe(
+      `/meridian_demo${lessonVideoPath}/ik-master.m3u8`
+    );
+
+    for (const requestedUrl of [
+      encodedEscapeUrl,
+      encodedUpperUrl,
+      inPrefixTraversalUrl,
+    ]) {
+      expect(
+        isAllowedLessonMediaUrl({
+          requestedUrl,
+          lessonVideoPath,
+          urlEndpoint: endpoint,
+        })
+      ).toBe(false);
+      expect(
+        resolveAllowedLessonMediaPath({
+          requestedUrl,
+          lessonVideoPath,
+          urlEndpoint: endpoint,
+        })
+      ).toBeNull();
+    }
+  });
+});
+
+describe("ImageKit upload policies and path validation", () => {
+  const courseId = "11111111-1111-4111-8111-111111111111";
+  const lessonId = "22222222-2222-4222-8222-222222222222";
+  const otherLessonId = "33333333-3333-4333-8333-333333333333";
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("throws ImageKitUploadValidationError for invalid courseId or lessonId", () => {
+    expect(() =>
+      resolveUploadPolicy({ intent: "lesson_video", courseId: "bad", lessonId })
+    ).toThrow(ImageKitUploadValidationError);
+
+    expect(() =>
+      resolveUploadPolicy({ intent: "attachment", courseId, lessonId: "bad" })
+    ).toThrow(ImageKitUploadValidationError);
+  });
+
+  it("includes policy.accept in createImageKitUploadAuth output", () => {
+    vi.stubEnv("NEXT_PUBLIC_IMAGEKIT_PUBLIC_KEY", "public_test_key");
+    vi.stubEnv(
+      "NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT",
+      "https://ik.imagekit.io/meridian_demo"
+    );
+    vi.stubEnv("IMAGEKIT_PRIVATE_KEY", "private_test_key");
+
+    const policy = resolveUploadPolicy({
+      intent: "attachment",
+      courseId,
+      lessonId,
+    });
+    const auth = createImageKitUploadAuth({
+      intent: "attachment",
+      courseId,
+      lessonId,
+    });
+
+    expect(auth.accept).toBe(policy.accept);
+    expect(auth.folder).toBe(policy.folder);
+    expect(auth.isPrivateFile).toBe(true);
+    expect(auth.maxFileSizeBytes).toBe(policy.maxFileSizeBytes);
+  });
+
+  it("validates lesson video and attachment prefixes strictly", () => {
+    expect(
+      isAllowedLessonVideoPath(
+        `/private/videos/${courseId}/${lessonId}/master.mp4`,
+        courseId,
+        lessonId
+      )
+    ).toBe(true);
+    expect(
+      isAllowedLessonVideoPath(
+        `/private/videos/${courseId}/${otherLessonId}/master.mp4`,
+        courseId,
+        lessonId
+      )
+    ).toBe(false);
+    expect(
+      isAllowedLessonVideoPath(
+        `/private/videos/${courseId}/${lessonId}/../${otherLessonId}/master.mp4`,
+        courseId,
+        lessonId
+      )
+    ).toBe(false);
+
+    expect(
+      isAllowedLessonAttachmentPath(
+        `/private/attachments/${courseId}/${lessonId}/slides.pdf`,
+        courseId,
+        lessonId
+      )
+    ).toBe(true);
+    expect(
+      isAllowedLessonAttachmentPath(
+        `/private/videos/${courseId}/${lessonId}/master.mp4`,
+        courseId,
+        lessonId
+      )
+    ).toBe(false);
+    expect(
+      isAllowedLessonAttachmentPath(
+        `/private/attachments/${courseId}/${lessonId}/%2e%2e/secret.pdf`,
+        courseId,
+        lessonId
+      )
     ).toBe(false);
   });
 });

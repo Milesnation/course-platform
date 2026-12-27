@@ -1,9 +1,18 @@
 import { NextResponse } from "next/server";
 import { and, eq, sql } from "drizzle-orm";
+import { z } from "zod";
 import { db } from "@/db";
 import { courses, lessonProgress, lessons } from "@/db/schema";
 import { getAuthenticatedProfile } from "@/lib/auth/server";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+
+const progressRequestSchema = z.object({
+  courseSlug: z.string().trim().min(1),
+  lessonSlug: z.string().trim().min(1),
+  watchedSeconds: z.number().finite().optional(),
+  completed: z.boolean().optional(),
+  toggleComplete: z.boolean().optional(),
+});
 
 export async function POST(request: Request) {
   try {
@@ -27,25 +36,30 @@ export async function POST(request: Request) {
       );
     }
 
-    const body = (await request.json()) as {
-      courseSlug?: string;
-      lessonSlug?: string;
-      toggleComplete?: boolean;
-      completed?: boolean;
-      watchedSeconds?: number;
-    };
-
-    if (!body.courseSlug || !body.lessonSlug) {
+    let rawBody: unknown;
+    try {
+      rawBody = await request.json();
+    } catch {
       return NextResponse.json(
-        { error: "courseSlug and lessonSlug are required" },
+        { error: "Invalid JSON request body" },
         { status: 400 }
       );
     }
 
-    const hasWatchedSeconds =
-      typeof body.watchedSeconds === "number" &&
-      Number.isFinite(body.watchedSeconds);
-    const hasExplicitCompleted = typeof body.completed === "boolean";
+    const parsed = progressRequestSchema.safeParse(rawBody);
+    if (!parsed.success) {
+      return NextResponse.json(
+        {
+          error:
+            "courseSlug and lessonSlug are required strings, with valid optional progress fields",
+        },
+        { status: 400 }
+      );
+    }
+
+    const body = parsed.data;
+    const hasWatchedSeconds = body.watchedSeconds !== undefined;
+    const hasExplicitCompleted = body.completed !== undefined;
     const shouldToggleComplete =
       body.toggleComplete === true && !hasExplicitCompleted;
 

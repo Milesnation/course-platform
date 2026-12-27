@@ -1,9 +1,82 @@
 import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
+import { z } from "zod";
 import { db } from "@/db";
 import { lessonResources, lessons } from "@/db/schema";
 import { isUuid } from "@/lib/admin-courses";
 import { requireAdminApi } from "@/lib/auth/admin-api";
+import { isAllowedLessonAttachmentPath } from "@/lib/imagekit";
+
+const titleSchema = z
+  .string({ error: "Resource title is required." })
+  .trim()
+  .min(1, "Resource title is required.")
+  .max(160, "Resource title is required.");
+
+const externalUrlSchema = z
+  .string({ error: "External link must be a valid https:// URL." })
+  .trim()
+  .transform((rawUrl, ctx) => {
+    let parsed: URL;
+    try {
+      parsed = new URL(rawUrl);
+    } catch {
+      ctx.addIssue({
+        code: "custom",
+        message: "External link must be a valid https:// URL.",
+      });
+      return z.NEVER;
+    }
+    if (parsed.protocol !== "https:") {
+      ctx.addIssue({
+        code: "custom",
+        message: "External link must use https://.",
+      });
+      return z.NEVER;
+    }
+    return parsed.toString();
+  });
+
+function createResourceSchema(courseId: string, lessonId: string) {
+  return z.discriminatedUnion(
+    "type",
+    [
+      z.object({
+        type: z.literal("file"),
+        title: titleSchema,
+        filePath: z
+          .string({
+            error: "Valid ImageKit filePath is required for file resources.",
+          })
+          .trim()
+          .refine(
+            (value) =>
+              value.startsWith("/") &&
+              isAllowedLessonAttachmentPath(value, courseId, lessonId),
+            "Valid ImageKit filePath is required for file resources."
+          ),
+        fileSizeBytes: z
+          .number()
+          .finite()
+          .transform((n) => Math.max(0, Math.round(n)))
+          .nullish()
+          .transform((v) => v ?? null),
+        mimeType: z
+          .string()
+          .trim()
+          .transform((v) => (v ? v.slice(0, 120) : null))
+          .nullish()
+          .transform((v) => v ?? null),
+      }),
+      z.object({
+        type: z.literal("link"),
+        title: titleSchema,
+        externalUrl: externalUrlSchema,
+      }),
+    ],
+    { error: "Resource type must be 'file' or 'link'." }
+  );
+}
 
 export async function POST(
   request: Request,
@@ -26,72 +99,14 @@ export async function POST(
       return NextResponse.json({ error: "Lesson not found." }, { status: 404 });
     }
 
-    const body = (await request.json().catch(() => ({}))) as {
-      type?: unknown;
-      title?: unknown;
-      filePath?: unknown;
-      fileSizeBytes?: unknown;
-      mimeType?: unknown;
-      externalUrl?: unknown;
-    };
-
-    const type = body.type === "file" || body.type === "link" ? body.type : null;
-    if (!type) {
+    const rawBody = await request.json().catch(() => null);
+    const parsed = createResourceSchema(courseId, lessonId).safeParse(rawBody);
+    if (!parsed.success) {
+      const firstIssue = parsed.error.issues[0];
       return NextResponse.json(
-        { error: "Resource type must be 'file' or 'link'." },
+        { error: firstIssue?.message || "Invalid lesson resource payload." },
         { status: 400 }
       );
-    }
-
-    const title = typeof body.title === "string" ? body.title.trim() : "";
-    if (title.length < 1 || title.length > 160) {
-      return NextResponse.json(
-        { error: "Resource title is required." },
-        { status: 400 }
-      );
-    }
-
-    let filePath: string | null = null;
-    let fileSizeBytes: number | null = null;
-    let mimeType: string | null = null;
-    let externalUrl: string | null = null;
-
-    if (type === "file") {
-      filePath = typeof body.filePath === "string" ? body.filePath.trim() : "";
-      if (!filePath.startsWith("/")) {
-        return NextResponse.json(
-          { error: "Valid ImageKit filePath is required for file resources." },
-          { status: 400 }
-        );
-      }
-      if (
-        typeof body.fileSizeBytes === "number" &&
-        Number.isFinite(body.fileSizeBytes)
-      ) {
-        fileSizeBytes = Math.max(0, Math.round(body.fileSizeBytes));
-      }
-      if (typeof body.mimeType === "string" && body.mimeType.trim()) {
-        mimeType = body.mimeType.trim().slice(0, 120);
-      }
-    } else {
-      const rawUrl =
-        typeof body.externalUrl === "string" ? body.externalUrl.trim() : "";
-      let parsed: URL;
-      try {
-        parsed = new URL(rawUrl);
-      } catch {
-        return NextResponse.json(
-          { error: "External link must be a valid https:// URL." },
-          { status: 400 }
-        );
-      }
-      if (parsed.protocol !== "https:") {
-        return NextResponse.json(
-          { error: "External link must use https://." },
-          { status: 400 }
-        );
-      }
-      externalUrl = parsed.toString();
     }
 
     const existing = await db.query.lessonResources.findMany({
@@ -103,18 +118,32 @@ export async function POST(
         ? Math.max(...existing.map((r) => r.position)) + 1
         : 0;
 
+    const data = parsed.data;
     const [created] = await db
       .insert(lessonResources)
-      .values({
-        lessonId,
-        type,
-        title,
-        filePath,
-        fileSizeBytes,
-        mimeType,
-        externalUrl,
-        position: nextPosition,
-      })
+      .values(
+        data.type === "file"
+          ? {
+              lessonId,
+              type: data.type,
+              title: data.title,
+              filePath: data.filePath,
+              fileSizeBytes: data.fileSizeBytes,
+              mimeType: data.mimeType,
+              externalUrl: null,
+              position: nextPosition,
+            }
+          : {
+              lessonId,
+              type: data.type,
+              title: data.title,
+              filePath: null,
+              fileSizeBytes: null,
+              mimeType: null,
+              externalUrl: data.externalUrl,
+              position: nextPosition,
+            }
+      )
       .returning();
 
     return NextResponse.json({ resource: created }, { status: 201 });

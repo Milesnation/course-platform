@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireAdminApi } from "@/lib/auth/admin-api";
 import {
   createImageKitUploadAuth,
+  ImageKitUploadValidationError,
   isImageKitConfigured,
   type ImageKitUploadIntent,
 } from "@/lib/imagekit";
@@ -49,6 +50,16 @@ export async function POST(request: Request) {
       );
     }
 
+    if (
+      (body.courseId !== undefined && typeof body.courseId !== "string") ||
+      (body.lessonId !== undefined && typeof body.lessonId !== "string")
+    ) {
+      return NextResponse.json(
+        { error: "courseId and lessonId must be valid UUID strings." },
+        { status: 400 }
+      );
+    }
+
     const courseId =
       typeof body.courseId === "string" ? body.courseId.trim() : undefined;
     const lessonId =
@@ -62,11 +73,13 @@ export async function POST(request: Request) {
 
     return NextResponse.json(authParams);
   } catch (error) {
+    if (error instanceof ImageKitUploadValidationError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
     console.error("POST /api/admin/imagekit-auth failed:", error);
-    const message =
-      error instanceof Error
-        ? error.message
-        : "Failed to generate ImageKit upload parameters.";
-    return NextResponse.json({ error: message }, { status: 400 });
+    return NextResponse.json(
+      { error: "Failed to generate ImageKit upload parameters." },
+      { status: 500 }
+    );
   }
 }
