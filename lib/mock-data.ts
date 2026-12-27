@@ -23,7 +23,6 @@ export interface MockLesson {
   summary: string;
   duration: string;
   durationSeconds: number;
-  youtubeId: string;
   isFreePreview: boolean;
   videoStatus: VideoStatus;
   whatYouLearn: string[];
@@ -75,7 +74,6 @@ export interface MockCourse {
   subtitle: string;
   description: string;
   thumbnail: string;
-  trailerYoutubeId: string;
   priceCents: number;
   polarProductId: string;
   status: CourseStatus;
@@ -101,30 +99,6 @@ export interface MockStudent {
   completedLessonsCount: number;
 }
 
-// Verified, embeddable real developer/engineering YouTube video IDs
-const YT = {
-  nextjs: "Sklc_fQBmcs",
-  react: "Tn6-PIqc4UM",
-  postgres: "qw--VYLpxG4",
-  typescript: "zQnBQ4tB3ZA",
-  tailwind: "mr15Xzb1Ook",
-  drizzle: "7-NZ0byposM",
-  auth: "2-6qqwmSLjg",
-  websockets: "1BfCnjr_Vjg",
-  docker: "Gjnup-PuquQ",
-  testing: "u6gSSpfsoOQ",
-  ai: "aircAruvnKk",
-  caching: "VBlSe8tvg4U",
-  product: "yUOC-Y0f5ZQ",
-  systemDesign: "F2FmIPmTY_0",
-  kubernetes: "PziYflu8cB8",
-  python: "x7X9w_GIm1s",
-  mobile: "0-S5a0eXPoc",
-  security: "inWWhr5tnEA",
-  figma: "HZuk6Wkx_Eg",
-  sql: "HXV3zeQKqGY",
-} as const;
-
 export const MOCK_COURSES: MockCourse[] = [
   {
     id: "crs_01",
@@ -135,7 +109,6 @@ export const MOCK_COURSES: MockCourse[] = [
     description:
       "Architect a production full-stack application from schema design to idempotent payment webhooks, streaming React Server Components, and zero-downtime Postgres migrations on Neon.",
     thumbnail: "/images/course-fullstack.jpg",
-    trailerYoutubeId: YT.nextjs,
     priceCents: 2500,
     polarProductId: "prod_polar_nextjs_01",
     status: "published",
@@ -157,7 +130,6 @@ export const MOCK_COURSES: MockCourse[] = [
               "Walk through the full production topology: Next.js App Router, Neon Postgres, Drizzle ORM, and server-side entitlements.",
             duration: "06:24",
             durationSeconds: 384,
-            youtubeId: YT.nextjs,
             isFreePreview: true,
             videoStatus: "ready",
             whatYouLearn: [
@@ -206,7 +178,6 @@ export async function getPublishedCourses() {
               "Model courses, sections, lessons, and normalized entitlements with strict foreign keys and safe deletion constraints.",
             duration: "11:45",
             durationSeconds: 705,
-            youtubeId: YT.drizzle,
             isFreePreview: true,
             videoStatus: "ready",
             whatYouLearn: [
@@ -244,7 +215,6 @@ export async function getPublishedCourses() {
               "Master Next.js 16 Cache Components, tag-based revalidation with updateTag, and streaming dynamic shells.",
             duration: "12:18",
             durationSeconds: 738,
-            youtubeId: YT.caching,
             isFreePreview: false,
             videoStatus: "ready",
             whatYouLearn: [
@@ -278,7 +248,6 @@ export async function getPublishedCourses() {
               "Configure session verification, optimistic route guards in proxy.ts, and database-backed admin role enforcement.",
             duration: "14:10",
             durationSeconds: 850,
-            youtubeId: YT.auth,
             isFreePreview: false,
             videoStatus: "ready",
             whatYouLearn: [
@@ -316,7 +285,6 @@ export async function getPublishedCourses() {
               "Verify Standard Webhooks signatures, deduplicate retries, handle partial vs. full refunds, and auto-cancel monthly plans on Lifetime upgrades.",
             duration: "16:20",
             durationSeconds: 980,
-            youtubeId: YT.postgres,
             isFreePreview: true,
             videoStatus: "ready",
             whatYouLearn: [
@@ -359,7 +327,6 @@ await db.insert(webhookEvents)
               "Protect paid videos with per-segment URL signing, strict path-prefix validation, and rate limiting.",
             duration: "15:08",
             durationSeconds: 908,
-            youtubeId: YT.docker,
             isFreePreview: false,
             videoStatus: "ready",
             whatYouLearn: [
@@ -392,7 +359,6 @@ await db.insert(webhookEvents)
     description:
       "Build a cohesive, accessible component architecture in Tailwind CSS v4 and React 19 with layered semantic tokens, crisp typography scales, keyboard focus discipline, and zero visual drift.",
     thumbnail: "/images/course-design-systems.jpg",
-    trailerYoutubeId: YT.tailwind,
     priceCents: 2500,
     polarProductId: "prod_polar_design_02",
     status: "published",
@@ -414,7 +380,6 @@ await db.insert(webhookEvents)
               "Map primitive hues to semantic surface, ink, border, and state tokens using @theme inline and pure CSS custom properties.",
             duration: "09:40",
             durationSeconds: 580,
-            youtubeId: YT.tailwind,
             isFreePreview: true,
             videoStatus: "ready",
             whatYouLearn: [
@@ -442,7 +407,6 @@ await db.insert(webhookEvents)
               "Pair geometric display sans with tabular monospace numerals for interfaces that scan effortlessly across viewports.",
             duration: "11:15",
             durationSeconds: 675,
-            youtubeId: YT.react,
             isFreePreview: false,
             videoStatus: "ready",
             whatYouLearn: [
@@ -476,7 +440,6 @@ await db.insert(webhookEvents)
               "Design minimal, intentional variant APIs for buttons, badges, cards, and interactive disclosure panels.",
             duration: "13:05",
             durationSeconds: 785,
-            youtubeId: YT.typescript,
             isFreePreview: false,
             videoStatus: "ready",
             whatYouLearn: [
@@ -504,7 +467,6 @@ await db.insert(webhookEvents)
               "Adapt dense 3-column desktop workspaces gracefully into touch-friendly mobile drawers without hiding critical actions.",
             duration: "10:50",
             durationSeconds: 650,
-            youtubeId: YT.tailwind,
             isFreePreview: false,
             videoStatus: "ready",
             whatYouLearn: [
@@ -529,7 +491,6 @@ await db.insert(webhookEvents)
     description:
       "Move past brittle prompt demos and build reliable AI product features: typed structured outputs, hybrid retrieval over lesson transcripts, streaming UI states, and automated eval harnesses.",
     thumbnail: "/images/course-ai-systems.jpg",
-    trailerYoutubeId: YT.ai,
     priceCents: 2500,
     polarProductId: "prod_polar_ai_03",
     status: "published",
@@ -551,7 +512,6 @@ await db.insert(webhookEvents)
               "Build a fast, repeatable rubric-based evaluation harness so every prompt or model change is measured against real edge cases.",
             duration: "12:30",
             durationSeconds: 750,
-            youtubeId: YT.ai,
             isFreePreview: true,
             videoStatus: "ready",
             whatYouLearn: [
@@ -579,7 +539,6 @@ await db.insert(webhookEvents)
               "Guarantee valid JSON responses with Zod schemas, retry strategies, and graceful UI fallbacks.",
             duration: "14:15",
             durationSeconds: 855,
-            youtubeId: YT.typescript,
             isFreePreview: false,
             videoStatus: "ready",
             whatYouLearn: [
@@ -605,7 +564,6 @@ await db.insert(webhookEvents)
               "Chunk timestamped video transcripts, store vector embeddings in Postgres, and cite exact timestamps in tutor answers.",
             duration: "17:04",
             durationSeconds: 1024,
-            youtubeId: YT.postgres,
             isFreePreview: false,
             videoStatus: "ready",
             whatYouLearn: [
@@ -638,7 +596,6 @@ await db.insert(webhookEvents)
     description:
       "Write TypeScript that catches entire classes of runtime bugs at compile time without unreadable type gymnastics — from strict domain state machines to typed route builders.",
     thumbnail: "/images/course-typescript.jpg",
-    trailerYoutubeId: YT.typescript,
     priceCents: 2500,
     polarProductId: "prod_polar_ts_04",
     status: "published",
@@ -660,7 +617,6 @@ await db.insert(webhookEvents)
               "Replace tangled boolean flags with exhaustive discriminated unions for billing, media encoding, and async UI flows.",
             duration: "10:18",
             durationSeconds: 618,
-            youtubeId: YT.typescript,
             isFreePreview: true,
             videoStatus: "ready",
             whatYouLearn: [
@@ -696,7 +652,6 @@ await db.insert(webhookEvents)
               "Derive Server Action payloads, form types, and API responses from one Zod schema with zero drift.",
             duration: "13:42",
             durationSeconds: 822,
-            youtubeId: YT.react,
             isFreePreview: false,
             videoStatus: "ready",
             whatYouLearn: [
@@ -722,7 +677,6 @@ await db.insert(webhookEvents)
               "Compose auth, Zod input parsing, and structured Result<T, E> returns into reusable action helpers.",
             duration: "15:10",
             durationSeconds: 910,
-            youtubeId: YT.nextjs,
             isFreePreview: false,
             videoStatus: "ready",
             whatYouLearn: [
@@ -747,7 +701,6 @@ await db.insert(webhookEvents)
     description:
       "Engineer snappy collaborative experiences with optimistic UI mutations, WebSocket reconnection backoff, server-sent events, and idempotent queue workers.",
     thumbnail: "/images/course-realtime.jpg",
-    trailerYoutubeId: YT.websockets,
     priceCents: 2500,
     polarProductId: "prod_polar_rt_05",
     status: "published",
@@ -769,7 +722,6 @@ await db.insert(webhookEvents)
               "Pick the simplest transport that fits your real-time latency budget without over-engineering infrastructure.",
             duration: "08:55",
             durationSeconds: 535,
-            youtubeId: YT.websockets,
             isFreePreview: true,
             videoStatus: "ready",
             whatYouLearn: [
@@ -797,7 +749,6 @@ await db.insert(webhookEvents)
               "Use React 19 useOptimistic for instant toggles, drag-and-drop reorders, and automatic recovery on network failure.",
             duration: "14:28",
             durationSeconds: 868,
-            youtubeId: YT.react,
             isFreePreview: false,
             videoStatus: "ready",
             whatYouLearn: [
@@ -822,7 +773,6 @@ await db.insert(webhookEvents)
     description:
       "Ship with confidence by testing the code that actually breaks businesses — billing state machines, authorization boundaries, end-to-end checkout paths, and clean Sentry instrumentation.",
     thumbnail: "/images/course-testing.jpg",
-    trailerYoutubeId: YT.testing,
     priceCents: 2500,
     polarProductId: "prod_polar_test_06",
     status: "published",
@@ -844,7 +794,6 @@ await db.insert(webhookEvents)
               "Turn complex access rules and webhook transitions into fast, deterministic unit tests that run in under 200ms.",
             duration: "11:12",
             durationSeconds: 672,
-            youtubeId: YT.testing,
             isFreePreview: true,
             videoStatus: "ready",
             whatYouLearn: [
@@ -872,7 +821,6 @@ await db.insert(webhookEvents)
               "Verify free preview playback, paywall gating, admin CRUD, and role enforcement end-to-end without flaky selectors.",
             duration: "15:30",
             durationSeconds: 930,
-            youtubeId: YT.docker,
             isFreePreview: false,
             videoStatus: "ready",
             whatYouLearn: [
@@ -892,7 +840,6 @@ await db.insert(webhookEvents)
               "Wire instrumentation.ts, instrumentation-client.ts, and structured webhook error tagging without leaking user PII.",
             duration: "09:48",
             durationSeconds: 588,
-            youtubeId: YT.nextjs,
             isFreePreview: false,
             videoStatus: "ready",
             whatYouLearn: [
@@ -921,7 +868,6 @@ await db.insert(webhookEvents)
       description:
         "Learn how top product managers align engineering, design, and business goals — from writing crisp one-page specs to running high-signal discovery and launch retrospectives.",
       thumbnail: "/images/course-design-systems.jpg",
-      trailerYoutubeId: YT.product,
       priceCents: 2900,
       level: "All Levels" as const,
       category: "Product Management",
@@ -935,7 +881,6 @@ await db.insert(webhookEvents)
             "Replace bloated 20-page docs with clear problem statements, non-goals, and acceptance criteria engineers love.",
           duration: "09:42",
           durationSeconds: 582,
-          youtubeId: YT.product,
           isFreePreview: true,
         },
         {
@@ -945,7 +890,6 @@ await db.insert(webhookEvents)
             "Balance customer requests, technical debt, and strategic bets without getting trapped in spreadsheet theater.",
           duration: "13:15",
           durationSeconds: 795,
-          youtubeId: YT.systemDesign,
           isFreePreview: false,
         },
         {
@@ -955,7 +899,6 @@ await db.insert(webhookEvents)
             "Define leading adoption metrics before launch day and decide objectively when to iterate or cut scope.",
           duration: "11:20",
           durationSeconds: 680,
-          youtubeId: YT.sql,
           isFreePreview: false,
         },
       ],
@@ -969,7 +912,6 @@ await db.insert(webhookEvents)
       description:
         "Design pricing pages and billing tiers that convert without dark patterns. Model single-purchase, subscription, and lifetime plans using real unit economics.",
       thumbnail: "/images/course-fullstack.jpg",
-      trailerYoutubeId: YT.product,
       priceCents: 3500,
       level: "Intermediate" as const,
       category: "Product Management",
@@ -983,7 +925,6 @@ await db.insert(webhookEvents)
             "Compare flat-rate, seat-based, usage-based, and hybrid pricing models with real SaaS case studies.",
           duration: "10:30",
           durationSeconds: 630,
-          youtubeId: YT.product,
           isFreePreview: true,
         },
         {
@@ -993,7 +934,6 @@ await db.insert(webhookEvents)
             "Anchor your flagship tier cleanly, use progressive disclosure for feature lists, and remove friction at checkout.",
           duration: "12:05",
           durationSeconds: 725,
-          youtubeId: YT.figma,
           isFreePreview: false,
         },
       ],
@@ -1007,7 +947,6 @@ await db.insert(webhookEvents)
       description:
         "Stop building features nobody adopts. Run unbiased customer interviews, synthesize patterns fast, and test low-cost prototypes in days instead of quarters.",
       thumbnail: "/images/course-ai-systems.jpg",
-      trailerYoutubeId: YT.product,
       priceCents: 1900,
       level: "Beginner" as const,
       category: "Product Management",
@@ -1021,7 +960,6 @@ await db.insert(webhookEvents)
             "Avoid leading hypotheticals and extract concrete stories about past workflows and willingness to pay.",
           duration: "08:50",
           durationSeconds: 530,
-          youtubeId: YT.product,
           isFreePreview: true,
         },
         {
@@ -1031,7 +969,6 @@ await db.insert(webhookEvents)
             "Map recurring friction points into an opportunity solution tree the whole team can rally behind.",
           duration: "11:40",
           durationSeconds: 700,
-          youtubeId: YT.figma,
           isFreePreview: false,
         },
       ],
@@ -1045,7 +982,6 @@ await db.insert(webhookEvents)
       description:
         "Bridge the gap between visual design and frontend implementation. Translate Figma components, spacing rhythms, and color systems cleanly into production React & Tailwind.",
       thumbnail: "/images/course-design-systems.jpg",
-      trailerYoutubeId: YT.figma,
       priceCents: 2900,
       level: "All Levels" as const,
       category: "UI & Design",
@@ -1059,7 +995,6 @@ await db.insert(webhookEvents)
             "Structure Figma frames so spacing tokens, constraints, and responsive breakpoints map 1:1 to code.",
           duration: "10:12",
           durationSeconds: 612,
-          youtubeId: YT.figma,
           isFreePreview: true,
         },
         {
@@ -1069,7 +1004,6 @@ await db.insert(webhookEvents)
             "Master the small craft details — icon alignment, focus rings, skeletons, and loading states — that separate senior UI work.",
           duration: "14:05",
           durationSeconds: 845,
-          youtubeId: YT.tailwind,
           isFreePreview: false,
         },
       ],
@@ -1083,7 +1017,6 @@ await db.insert(webhookEvents)
       description:
         "Use purposeful motion to clarify spatial continuity, state transitions, and direct manipulation without hurting frame rates or overwhelming users.",
       thumbnail: "/images/course-realtime.jpg",
-      trailerYoutubeId: YT.tailwind,
       priceCents: 2500,
       level: "Intermediate" as const,
       category: "UI & Design",
@@ -1097,7 +1030,6 @@ await db.insert(webhookEvents)
             "Choose natural exponential ease-out curves and animate transform/opacity cleanly at 60–120fps.",
           duration: "09:28",
           durationSeconds: 568,
-          youtubeId: YT.tailwind,
           isFreePreview: true,
         },
         {
@@ -1107,7 +1039,6 @@ await db.insert(webhookEvents)
             "Honor prefers-reduced-motion across accordions, modals, and hero animations without losing state clarity.",
           duration: "10:45",
           durationSeconds: 645,
-          youtubeId: YT.react,
           isFreePreview: false,
         },
       ],
@@ -1121,7 +1052,6 @@ await db.insert(webhookEvents)
       description:
         "Build smooth, native-feeling iOS and Android applications using TypeScript, Expo Router, Reanimated gestures, offline caching, and automated App Store & Play Store releases.",
       thumbnail: "/images/course-realtime.jpg",
-      trailerYoutubeId: YT.mobile,
       priceCents: 3900,
       level: "Intermediate" as const,
       category: "Mobile Development",
@@ -1135,7 +1065,6 @@ await db.insert(webhookEvents)
             "Set up tab bars, modal sheets, deep links, and typed route parameters shared across iOS and Android.",
           duration: "12:40",
           durationSeconds: 760,
-          youtubeId: YT.mobile,
           isFreePreview: true,
         },
         {
@@ -1145,7 +1074,6 @@ await db.insert(webhookEvents)
             "Keep bottom sheets, pull-to-refresh, and card transitions silky smooth on mid-range devices.",
           duration: "15:18",
           durationSeconds: 918,
-          youtubeId: YT.react,
           isFreePreview: false,
         },
       ],
@@ -1159,7 +1087,6 @@ await db.insert(webhookEvents)
       description:
         "Understand how React 19 schedules renders, streams Suspense boundaries, and optimizes components automatically — and diagnose real INP/LCP slowdowns with DevTools.",
       thumbnail: "/images/course-typescript.jpg",
-      trailerYoutubeId: YT.react,
       priceCents: 3500,
       level: "Advanced" as const,
       category: "Web Development",
@@ -1173,7 +1100,6 @@ await db.insert(webhookEvents)
             "Measure commit flamegraphs, isolate expensive subtrees, and fix layout thrashing before touching memoization.",
           duration: "11:55",
           durationSeconds: 715,
-          youtubeId: YT.react,
           isFreePreview: true,
         },
         {
@@ -1183,7 +1109,6 @@ await db.insert(webhookEvents)
             "Prevent heavy filter and search lists from blocking typing while keeping visual feedback instantaneous.",
           duration: "13:50",
           durationSeconds: 830,
-          youtubeId: YT.nextjs,
           isFreePreview: false,
         },
       ],
@@ -1197,7 +1122,6 @@ await db.insert(webhookEvents)
       description:
         "Master modern CSS architecture: intrinsic sizing, Subgrid alignment, Container Queries, :has() selectors, and fluid typography scales that work cleanly across every screen.",
       thumbnail: "/images/course-design-systems.jpg",
-      trailerYoutubeId: YT.tailwind,
       priceCents: 1900,
       level: "Beginner" as const,
       category: "Web Development",
@@ -1211,7 +1135,6 @@ await db.insert(webhookEvents)
             "Keep titles, descriptions, and card footers perfectly aligned across multi-column rows without fixed heights.",
           duration: "09:15",
           durationSeconds: 555,
-          youtubeId: YT.tailwind,
           isFreePreview: true,
         },
         {
@@ -1221,7 +1144,6 @@ await db.insert(webhookEvents)
             "Build reusable cards and sidebars that adapt cleanly to their parent slot regardless of screen width.",
           duration: "10:40",
           durationSeconds: 640,
-          youtubeId: YT.figma,
           isFreePreview: false,
         },
       ],
@@ -1235,7 +1157,6 @@ await db.insert(webhookEvents)
       description:
         "Move beyond whiteboard buzzwords and design reliable web architectures that survive traffic spikes, third-party outages, and multi-region latency.",
       thumbnail: "/images/course-fullstack.jpg",
-      trailerYoutubeId: YT.systemDesign,
       priceCents: 4500,
       level: "Advanced" as const,
       category: "Backend & Systems",
@@ -1249,7 +1170,6 @@ await db.insert(webhookEvents)
             "Design CDN, application, and database caching without serving stale user-private data.",
           duration: "14:22",
           durationSeconds: 862,
-          youtubeId: YT.systemDesign,
           isFreePreview: true,
         },
         {
@@ -1259,7 +1179,6 @@ await db.insert(webhookEvents)
             "Handle webhook bursts and slow external APIs gracefully with exponential backoff and retry isolation.",
           duration: "16:10",
           durationSeconds: 970,
-          youtubeId: YT.caching,
           isFreePreview: false,
         },
       ],
@@ -1273,7 +1192,6 @@ await db.insert(webhookEvents)
       description:
         "Package Node.js and full-stack apps into lean, secure container images and deploy them reliably across cloud providers with automated health probes and rollback safety.",
       thumbnail: "/images/course-testing.jpg",
-      trailerYoutubeId: YT.docker,
       priceCents: 2900,
       level: "Intermediate" as const,
       category: "Cloud & DevOps",
@@ -1287,7 +1205,6 @@ await db.insert(webhookEvents)
             "Cut image sizes by 80%, run as non-root users, and cache dependency layers for fast CI builds.",
           duration: "11:05",
           durationSeconds: 665,
-          youtubeId: YT.docker,
           isFreePreview: true,
         },
         {
@@ -1297,7 +1214,6 @@ await db.insert(webhookEvents)
             "Drain in-flight HTTP requests gracefully and automatically halt bad deployments before users notice.",
           duration: "14:48",
           durationSeconds: 888,
-          youtubeId: YT.kubernetes,
           isFreePreview: false,
         },
       ],
@@ -1311,7 +1227,6 @@ await db.insert(webhookEvents)
       description:
         "Turn slow, expensive database queries into sub-10ms reads. Master Postgres execution plans, partial indexes, PgBouncer pooling, and zero-lock schema updates.",
       thumbnail: "/images/course-fullstack.jpg",
-      trailerYoutubeId: YT.postgres,
       priceCents: 3500,
       level: "Advanced" as const,
       category: "Backend & Systems",
@@ -1325,7 +1240,6 @@ await db.insert(webhookEvents)
             "Spot sequential scans, nested loop blowups, and high buffer reads in seconds.",
           duration: "13:12",
           durationSeconds: 792,
-          youtubeId: YT.postgres,
           isFreePreview: true,
         },
         {
@@ -1335,7 +1249,6 @@ await db.insert(webhookEvents)
             "Order multi-column index keys accurately and keep write overhead low on high-churn tables.",
           duration: "15:04",
           durationSeconds: 904,
-          youtubeId: YT.sql,
           isFreePreview: false,
         },
       ],
@@ -1349,7 +1262,6 @@ await db.insert(webhookEvents)
       description:
         "Answer hard product questions directly from your database. Write crisp SQL for activation funnels, 30-day retention cohorts, MRR expansion, and course drop-off analysis.",
       thumbnail: "/images/course-ai-systems.jpg",
-      trailerYoutubeId: YT.sql,
       priceCents: 2500,
       level: "Beginner" as const,
       category: "Data & Analytics",
@@ -1363,7 +1275,6 @@ await db.insert(webhookEvents)
             "Compute running totals, user session rankings, and period-over-period growth cleanly in one query.",
           duration: "11:30",
           durationSeconds: 690,
-          youtubeId: YT.sql,
           isFreePreview: true,
         },
         {
@@ -1373,7 +1284,6 @@ await db.insert(webhookEvents)
             "Measure exactly where students or SaaS users drop off so product improvements target real bottlenecks.",
           duration: "14:15",
           durationSeconds: 855,
-          youtubeId: YT.postgres,
           isFreePreview: false,
         },
       ],
@@ -1387,7 +1297,6 @@ await db.insert(webhookEvents)
       description:
         "Automate repetitive reporting, ingest messy APIs cleanly with Pydantic validation, and ship reliable scheduled data workflows in modern Python.",
       thumbnail: "/images/course-ai-systems.jpg",
-      trailerYoutubeId: YT.python,
       priceCents: 2900,
       level: "Intermediate" as const,
       category: "Data & Analytics",
@@ -1401,7 +1310,6 @@ await db.insert(webhookEvents)
             "Set up reproducible environments, strict schema validation, and fast async HTTP clients.",
           duration: "10:15",
           durationSeconds: 615,
-          youtubeId: YT.python,
           isFreePreview: true,
         },
         {
@@ -1411,7 +1319,6 @@ await db.insert(webhookEvents)
             "Handle partial API failures, pagination checkpoints, and safe upserts into Postgres.",
           duration: "13:45",
           durationSeconds: 825,
-          youtubeId: YT.postgres,
           isFreePreview: false,
         },
       ],
@@ -1425,7 +1332,6 @@ await db.insert(webhookEvents)
       description:
         "Audit your web apps like a security engineer. Prevent authorization bypasses, signing oracles, webhook spoofing, and injection attacks with practical code-level patterns.",
       thumbnail: "/images/course-testing.jpg",
-      trailerYoutubeId: YT.security,
       priceCents: 3500,
       level: "Intermediate" as const,
       category: "Security & Testing",
@@ -1439,7 +1345,6 @@ await db.insert(webhookEvents)
             "Enforce ownership checks at the data boundary so client-supplied IDs can never leak private records.",
           duration: "12:08",
           durationSeconds: 728,
-          youtubeId: YT.security,
           isFreePreview: true,
         },
         {
@@ -1449,7 +1354,6 @@ await db.insert(webhookEvents)
             "Protect billing callbacks and private media links against replay attacks and prefix bypasses.",
           duration: "13:34",
           durationSeconds: 814,
-          youtubeId: YT.auth,
           isFreePreview: false,
         },
       ],
@@ -1463,7 +1367,6 @@ await db.insert(webhookEvents)
       description:
         "Step into technical leadership without losing your engineering edge. Drive clear architecture decisions, write persuasive RFCs, and raise quality bars across teams.",
       thumbnail: "/images/course-typescript.jpg",
-      trailerYoutubeId: YT.systemDesign,
       priceCents: 3900,
       level: "Advanced" as const,
       category: "Tech Leadership",
@@ -1477,7 +1380,6 @@ await db.insert(webhookEvents)
             "Frame options, explicit trade-offs, and reversible vs. one-way door risks so teams align fast.",
           duration: "11:25",
           durationSeconds: 685,
-          youtubeId: YT.systemDesign,
           isFreePreview: true,
         },
         {
@@ -1487,7 +1389,6 @@ await db.insert(webhookEvents)
             "Focus review feedback on boundaries, failure modes, and maintainability instead of style nitpicks.",
           duration: "12:50",
           durationSeconds: 770,
-          youtubeId: YT.product,
           isFreePreview: false,
         },
       ],
@@ -1499,7 +1400,6 @@ await db.insert(webhookEvents)
     subtitle: item.subtitle,
     description: item.description,
     thumbnail: item.thumbnail,
-    trailerYoutubeId: item.trailerYoutubeId,
     priceCents: item.priceCents,
     polarProductId: `prod_polar_${item.slug.slice(0, 14)}_${idx + 7}`,
     status: "published",
@@ -1519,7 +1419,6 @@ await db.insert(webhookEvents)
           summary: l.summary,
           duration: l.duration,
           durationSeconds: l.durationSeconds,
-          youtubeId: l.youtubeId,
           isFreePreview: l.isFreePreview,
           videoStatus: "ready",
           whatYouLearn: [

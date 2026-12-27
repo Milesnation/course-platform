@@ -11,7 +11,6 @@ import { normalizeLevel } from "@/lib/admin-courses";
 import { getAuthenticatedProfile } from "@/lib/auth/server";
 import {
   getAllLessonsForCourse,
-  getPublicCourseBySlug,
   type PublicCourse,
 } from "@/lib/catalog-public";
 import { getCachedPublishedCourseBySlug } from "@/lib/catalog-server";
@@ -31,8 +30,7 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const course =
-    (await getCachedPublishedCourseBySlug(slug)) ?? getPublicCourseBySlug(slug);
+  const course = await getCachedPublishedCourseBySlug(slug);
 
   if (!course) {
     return {
@@ -118,80 +116,68 @@ async function CourseSalesContent({
     );
   }
 
-  // Fallback for draft/archived courses (admin preview) or seeded static fallback
-  const staticFallback = getPublicCourseBySlug(slug);
+  // Fallback for draft/archived courses (admin preview)
   const dbCourse = await getCourseBySlugFromDb(slug);
 
-  if (dbCourse) {
-    if (dbCourse.status !== "published") {
-      const profile = await getAuthenticatedProfile();
-      if (profile?.role !== "admin") {
-        notFound();
-      }
-    }
-
-    const previewPath = dbCourse.previewVideoPath?.trim() ?? "";
-    const isYoutubeTrailer = previewPath.startsWith("youtube:");
-    const trailerYoutubeId = isYoutubeTrailer
-      ? previewPath.slice("youtube:".length)
-      : staticFallback?.trailerYoutubeId ?? "";
-    const trailerVideoUrl =
-      previewPath && !isYoutubeTrailer
-        ? resolvePublicMediaUrl(previewPath, "")
-        : undefined;
-
-    const course: PublicCourse = {
-      id: dbCourse.id,
-      slug: dbCourse.slug,
-      title: dbCourse.title,
-      subtitle: dbCourse.subtitle ?? staticFallback?.subtitle ?? "",
-      description: dbCourse.description,
-      thumbnail: resolvePublicMediaUrl(
-        dbCourse.thumbnailPath,
-        staticFallback?.thumbnail ?? "/images/course-fullstack.jpg"
-      ),
-      trailerYoutubeId,
-      trailerVideoUrl: trailerVideoUrl || undefined,
-      priceCents: dbCourse.priceCents,
-      polarProductId: dbCourse.polarProductId ?? "",
-      status: dbCourse.status,
-      level: normalizeLevel(dbCourse.level),
-      category: staticFallback?.category ?? "Engineering",
-      topics: staticFallback?.topics ?? ["web-dev"],
-      updatedAt: dbCourse.updatedAt.toLocaleDateString("en-US", {
-        month: "short",
-        year: "numeric",
-      }),
-      ordersCount: staticFallback?.ordersCount ?? 0,
-      sections: dbCourse.sections.map((sec) => ({
-        id: sec.id,
-        title: sec.title,
-        lessons: sec.lessons.map((l) => ({
-          id: l.id,
-          slug: l.slug,
-          title: l.title,
-          summary: l.summary ?? "",
-          duration: formatDuration(l.videoDurationSeconds),
-          durationSeconds: l.videoDurationSeconds ?? 0,
-          isFreePreview: l.isFreePreview,
-          videoStatus: l.videoStatus === "failed" ? "none" : l.videoStatus,
-        })),
-      })),
-    };
-
-    return (
-      <>
-        <CourseStructuredData course={course} />
-        <CourseSalesClient course={course} />
-      </>
-    );
+  if (!dbCourse) {
+    notFound();
   }
 
-  if (!staticFallback) notFound();
+  if (dbCourse.status !== "published") {
+    const profile = await getAuthenticatedProfile();
+    if (profile?.role !== "admin") {
+      notFound();
+    }
+  }
+
+  const previewPath = dbCourse.previewVideoPath?.trim() ?? "";
+  const trailerVideoUrl =
+    previewPath && !previewPath.startsWith("youtube:")
+      ? resolvePublicMediaUrl(previewPath, "")
+      : undefined;
+
+  const course: PublicCourse = {
+    id: dbCourse.id,
+    slug: dbCourse.slug,
+    title: dbCourse.title,
+    subtitle: dbCourse.subtitle ?? "",
+    description: dbCourse.description,
+    thumbnail: resolvePublicMediaUrl(
+      dbCourse.thumbnailPath,
+      "/images/course-fullstack.jpg"
+    ),
+    trailerVideoUrl: trailerVideoUrl || undefined,
+    priceCents: dbCourse.priceCents,
+    polarProductId: dbCourse.polarProductId ?? "",
+    status: dbCourse.status,
+    level: normalizeLevel(dbCourse.level),
+    category: "Engineering",
+    topics: ["web-dev"],
+    updatedAt: dbCourse.updatedAt.toLocaleDateString("en-US", {
+      month: "short",
+      year: "numeric",
+    }),
+    ordersCount: 0,
+    sections: dbCourse.sections.map((sec) => ({
+      id: sec.id,
+      title: sec.title,
+      lessons: sec.lessons.map((l) => ({
+        id: l.id,
+        slug: l.slug,
+        title: l.title,
+        summary: l.summary ?? "",
+        duration: formatDuration(l.videoDurationSeconds),
+        durationSeconds: l.videoDurationSeconds ?? 0,
+        isFreePreview: l.isFreePreview,
+        videoStatus: l.videoStatus === "failed" ? "none" : l.videoStatus,
+      })),
+    })),
+  };
+
   return (
     <>
-      <CourseStructuredData course={staticFallback} />
-      <CourseSalesClient course={staticFallback} />
+      <CourseStructuredData course={course} />
+      <CourseSalesClient course={course} />
     </>
   );
 }

@@ -89,7 +89,6 @@ export interface PublicCourse {
   subtitle: string;
   description: string;
   thumbnail: string;
-  trailerYoutubeId: string;
   trailerVideoUrl?: string;
   priceCents: number;
   polarProductId: string;
@@ -116,7 +115,6 @@ export interface LessonPlayerData extends PublicLessonSummary {
   authorizedOnServer: boolean;
   /** Stored playback resume timestamp in seconds for the authenticated student */
   initialWatchedSeconds?: number;
-  youtubeId?: string;
   /** Unsigned base ImageKit HLS manifest URL (signed per-request via /api/media/sign-video) */
   hlsManifestUrl?: string;
   /** Short-lived signed ImageKit direct video fallback URL (only serialized when authorizedOnServer is true) */
@@ -143,7 +141,6 @@ export const PUBLIC_COURSES: PublicCourse[] = [
     "subtitle": "App Router caching, Drizzle migrations, and webhook-driven billing.",
     "description": "Architect a production full-stack application from schema design to idempotent payment webhooks, streaming React Server Components, and zero-downtime Postgres migrations on Neon.",
     "thumbnail": "/images/course-fullstack.jpg",
-    "trailerYoutubeId": "Sklc_fQBmcs",
     "priceCents": 2500,
     "polarProductId": "prod_polar_nextjs_01",
     "status": "published",
@@ -238,7 +235,6 @@ export const PUBLIC_COURSES: PublicCourse[] = [
     "subtitle": "Token-driven Tailwind v4 and Shadcn libraries with dark and light parity.",
     "description": "Build a cohesive, accessible component architecture in Tailwind CSS v4 and React 19 with layered semantic tokens, crisp typography scales, keyboard focus discipline, and zero visual drift.",
     "thumbnail": "/images/course-design-systems.jpg",
-    "trailerYoutubeId": "mr15Xzb1Ook",
     "priceCents": 2500,
     "polarProductId": "prod_polar_design_02",
     "status": "published",
@@ -312,7 +308,6 @@ export const PUBLIC_COURSES: PublicCourse[] = [
     "subtitle": "Streaming workflows, structured outputs, retrieval, and evaluation loops.",
     "description": "Move past brittle prompt demos and build reliable AI product features: typed structured outputs, hybrid retrieval over lesson transcripts, streaming UI states, and automated eval harnesses.",
     "thumbnail": "/images/course-ai-systems.jpg",
-    "trailerYoutubeId": "aircAruvnKk",
     "priceCents": 2500,
     "polarProductId": "prod_polar_ai_03",
     "status": "published",
@@ -377,7 +372,6 @@ export const PUBLIC_COURSES: PublicCourse[] = [
     "subtitle": "Generics, discriminated unions, and end-to-end API type safety.",
     "description": "Write TypeScript that catches entire classes of runtime bugs at compile time without unreadable type gymnastics — from strict domain state machines to typed route builders.",
     "thumbnail": "/images/course-typescript.jpg",
-    "trailerYoutubeId": "zQnBQ4tB3ZA",
     "priceCents": 2500,
     "polarProductId": "prod_polar_ts_04",
     "status": "published",
@@ -442,7 +436,6 @@ export const PUBLIC_COURSES: PublicCourse[] = [
     "subtitle": "WebSockets, optimistic updates, presence, and conflict-safe state.",
     "description": "Engineer snappy collaborative experiences with optimistic UI mutations, WebSocket reconnection backoff, server-sent events, and idempotent queue workers.",
     "thumbnail": "/images/course-realtime.jpg",
-    "trailerYoutubeId": "1BfCnjr_Vjg",
     "priceCents": 2500,
     "polarProductId": "prod_polar_rt_05",
     "status": "published",
@@ -491,7 +484,6 @@ export const PUBLIC_COURSES: PublicCourse[] = [
     "subtitle": "Vitest domain suites, Playwright E2E flows, and actionable Sentry alerts.",
     "description": "Ship with confidence by testing the code that actually breaks businesses — billing state machines, authorization boundaries, end-to-end checkout paths, and clean Sentry instrumentation.",
     "thumbnail": "/images/course-testing.jpg",
-    "trailerYoutubeId": "u6gSSpfsoOQ",
     "priceCents": 2500,
     "polarProductId": "prod_polar_test_06",
     "status": "published",
@@ -550,7 +542,6 @@ export const PUBLIC_COURSES: PublicCourse[] = [
     "subtitle": "Roadmaps, ruthless prioritization, PRDs, and shipping measurable user outcomes.",
     "description": "Learn how top product managers align engineering, design, and business goals — from writing crisp one-page specs to running high-signal discovery and launch retrospectives.",
     "thumbnail": "/images/course-design-systems.jpg",
-    "trailerYoutubeId": "yUOC-Y0f5ZQ",
     "priceCents": 2900,
     "polarProductId": "prod_polar_product-manage_7",
     "status": "published",
@@ -608,7 +599,6 @@ export const PUBLIC_COURSES: PublicCourse[] = [
     "subtitle": "Packaging tiers, value metrics, annual vs. lifetime offers, and churn reduction.",
     "description": "Design pricing pages and billing tiers that convert without dark patterns. Model single-purchase, subscription, and lifetime plans using real unit economics.",
     "thumbnail": "/images/course-fullstack.jpg",
-    "trailerYoutubeId": "yUOC-Y0f5ZQ",
     "priceCents": 3500,
     "polarProductId": "prod_polar_saas-pricing-m_8",
     "status": "published",
@@ -656,7 +646,6 @@ export const PUBLIC_COURSES: PublicCourse[] = [
     "subtitle": "Validate ideas before writing code with structured user interviews and prototypes.",
     "description": "Stop building features nobody adopts. Run unbiased customer interviews, synthesize patterns fast, and test low-cost prototypes in days instead of quarters.",
     "thumbnail": "/images/course-ai-systems.jpg",
-    "trailerYoutubeId": "yUOC-Y0f5ZQ",
     "priceCents": 1900,
     "polarProductId": "prod_polar_product-discov_9",
     "status": "published",
@@ -704,7 +693,6 @@ export const PUBLIC_COURSES: PublicCourse[] = [
     "subtitle": "Auto-layout grids, optical alignment, design handoff, and pixel-true React code.",
     "description": "Bridge the gap between visual design and frontend implementation. Translate Figma components, spacing rhythms, and color systems cleanly into production React & Tailwind.",
     "thumbnail": "/images/course-design-systems.jpg",
-    "trailerYoutubeId": "HZuk6Wkx_Eg",
     "priceCents": 2900,
     "polarProductId": "prod_polar_figma-to-produ_10",
     "status": "published",
@@ -752,7 +740,6 @@ export const PUBLIC_COURSES: PublicCourse[] = [
     "subtitle": "Spring physics, CSS transitions, scroll choreography, and reduced-motion accessibility.",
     "description": "Use purposeful motion to clarify spatial continuity, state transitions, and direct manipulation without hurting frame rates or overwhelming users.",
     "thumbnail": "/images/course-realtime.jpg",
-    "trailerYoutubeId": "mr15Xzb1Ook",
     "priceCents": 2500,
     "polarProductId": "prod_polar_interaction-mo_11",
     "status": "published",
@@ -800,7 +787,6 @@ export const PUBLIC_COURSES: PublicCourse[] = [
     "subtitle": "Expo Router navigation, native gestures, push notifications, and EAS builds.",
     "description": "Build smooth, native-feeling iOS and Android applications using TypeScript, Expo Router, Reanimated gestures, offline caching, and automated App Store & Play Store releases.",
     "thumbnail": "/images/course-realtime.jpg",
-    "trailerYoutubeId": "0-S5a0eXPoc",
     "priceCents": 3900,
     "polarProductId": "prod_polar_react-native-e_12",
     "status": "published",
@@ -849,7 +835,6 @@ export const PUBLIC_COURSES: PublicCourse[] = [
     "subtitle": "React Compiler, Server Components, transitions, and profiling real bottlenecks.",
     "description": "Understand how React 19 schedules renders, streams Suspense boundaries, and optimizes components automatically — and diagnose real INP/LCP slowdowns with DevTools.",
     "thumbnail": "/images/course-typescript.jpg",
-    "trailerYoutubeId": "Tn6-PIqc4UM",
     "priceCents": 3500,
     "polarProductId": "prod_polar_modern-react-p_13",
     "status": "published",
@@ -897,7 +882,6 @@ export const PUBLIC_COURSES: PublicCourse[] = [
     "subtitle": "Responsive layouts that adapt to components instead of brittle viewport hacks.",
     "description": "Master modern CSS architecture: intrinsic sizing, Subgrid alignment, Container Queries, :has() selectors, and fluid typography scales that work cleanly across every screen.",
     "thumbnail": "/images/course-design-systems.jpg",
-    "trailerYoutubeId": "mr15Xzb1Ook",
     "priceCents": 1900,
     "polarProductId": "prod_polar_modern-css-lay_14",
     "status": "published",
@@ -945,7 +929,6 @@ export const PUBLIC_COURSES: PublicCourse[] = [
     "subtitle": "Caching tiers, rate limiting, queues, idempotency, and graceful degradation.",
     "description": "Move beyond whiteboard buzzwords and design reliable web architectures that survive traffic spikes, third-party outages, and multi-region latency.",
     "thumbnail": "/images/course-fullstack.jpg",
-    "trailerYoutubeId": "F2FmIPmTY_0",
     "priceCents": 4500,
     "polarProductId": "prod_polar_system-design-_15",
     "status": "published",
@@ -994,7 +977,6 @@ export const PUBLIC_COURSES: PublicCourse[] = [
     "subtitle": "Multi-stage Dockerfiles, health checks, zero-downtime rollouts, and CI pipelines.",
     "description": "Package Node.js and full-stack apps into lean, secure container images and deploy them reliably across cloud providers with automated health probes and rollback safety.",
     "thumbnail": "/images/course-testing.jpg",
-    "trailerYoutubeId": "Gjnup-PuquQ",
     "priceCents": 2900,
     "polarProductId": "prod_polar_docker-kuberne_16",
     "status": "published",
@@ -1042,7 +1024,6 @@ export const PUBLIC_COURSES: PublicCourse[] = [
     "subtitle": "EXPLAIN ANALYZE, composite B-Tree indexes, connection pooling, and lock-free migrations.",
     "description": "Turn slow, expensive database queries into sub-10ms reads. Master Postgres execution plans, partial indexes, PgBouncer pooling, and zero-lock schema updates.",
     "thumbnail": "/images/course-fullstack.jpg",
-    "trailerYoutubeId": "qw--VYLpxG4",
     "priceCents": 3500,
     "polarProductId": "prod_polar_postgres-query_17",
     "status": "published",
@@ -1091,7 +1072,6 @@ export const PUBLIC_COURSES: PublicCourse[] = [
     "subtitle": "Window functions, retention cohorts, conversion funnels, and clean executive dashboards.",
     "description": "Answer hard product questions directly from your database. Write crisp SQL for activation funnels, 30-day retention cohorts, MRR expansion, and course drop-off analysis.",
     "thumbnail": "/images/course-ai-systems.jpg",
-    "trailerYoutubeId": "HXV3zeQKqGY",
     "priceCents": 2500,
     "polarProductId": "prod_polar_sql-analytics-_18",
     "status": "published",
@@ -1140,7 +1120,6 @@ export const PUBLIC_COURSES: PublicCourse[] = [
     "subtitle": "Typed Python, async API ingestion, data cleaning, and scheduled ETL jobs.",
     "description": "Automate repetitive reporting, ingest messy APIs cleanly with Pydantic validation, and ship reliable scheduled data workflows in modern Python.",
     "thumbnail": "/images/course-ai-systems.jpg",
-    "trailerYoutubeId": "x7X9w_GIm1s",
     "priceCents": 2900,
     "polarProductId": "prod_polar_python-data-pi_19",
     "status": "published",
@@ -1189,7 +1168,6 @@ export const PUBLIC_COURSES: PublicCourse[] = [
     "subtitle": "Session security, CSRF, XSS sanitization, IDOR prevention, and secret hygiene.",
     "description": "Audit your web apps like a security engineer. Prevent authorization bypasses, signing oracles, webhook spoofing, and injection attacks with practical code-level patterns.",
     "thumbnail": "/images/course-testing.jpg",
-    "trailerYoutubeId": "inWWhr5tnEA",
     "priceCents": 3500,
     "polarProductId": "prod_polar_web-applicatio_20",
     "status": "published",
@@ -1238,7 +1216,6 @@ export const PUBLIC_COURSES: PublicCourse[] = [
     "subtitle": "RFCs, architectural trade-offs, mentoring senior devs, and cross-team alignment.",
     "description": "Step into technical leadership without losing your engineering edge. Drive clear architecture decisions, write persuasive RFCs, and raise quality bars across teams.",
     "thumbnail": "/images/course-typescript.jpg",
-    "trailerYoutubeId": "F2FmIPmTY_0",
     "priceCents": 3900,
     "polarProductId": "prod_polar_staff-engineer_21",
     "status": "published",

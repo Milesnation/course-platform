@@ -25,6 +25,7 @@ import {
 } from "@/components/admin/imagekit-uploader";
 import { SortableCurriculumTree } from "@/components/admin/sortable-curriculum-tree";
 import { HlsVideoPlayer } from "@/components/platform/hls-video-player";
+import { ManagedVideoPlayer } from "@/components/platform/managed-video-player";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -763,14 +764,6 @@ export function CourseEditorClient({
     const normalized = path.startsWith("/") ? path : `/${path}`;
     return `${endpoint}${normalized}/ik-master.m3u8?tr=sr-360_480_720_1080`;
   }, [selectedLesson?.videoPath]);
-  const selectedYoutubeId =
-    selectedLesson?.videoPath?.startsWith("youtube:")
-      ? selectedLesson.videoPath.slice("youtube:".length)
-      : null;
-
-  const trailerYoutubeId = course.previewVideoPath?.startsWith("youtube:")
-    ? course.previewVideoPath.slice("youtube:".length)
-    : null;
 
   return (
     <div className="mx-auto max-w-6xl space-y-6">
@@ -1069,19 +1062,10 @@ export function CourseEditorClient({
             <div className="space-y-3 rounded-xl border border-border bg-background/40 p-4">
               <div className="relative aspect-[16/9] w-full overflow-hidden rounded-lg border border-border bg-black">
                 {course.previewVideoUrl ? (
-                  <video
+                  <ManagedVideoPlayer
                     key={course.previewVideoUrl}
                     src={course.previewVideoUrl}
-                    controls
-                    playsInline
                     className="h-full w-full object-contain"
-                  />
-                ) : trailerYoutubeId ? (
-                  <iframe
-                    src={`https://www.youtube-nocookie.com/embed/${trailerYoutubeId}?rel=0&modestbranding=1`}
-                    title={`${course.title} trailer`}
-                    className="h-full w-full"
-                    allowFullScreen
                   />
                 ) : (
                   <div className="flex h-full flex-col items-center justify-center gap-2 text-xs text-muted-foreground">
@@ -1462,17 +1446,6 @@ export function CourseEditorClient({
                             lessonId={selectedLesson.id}
                             hlsManifestUrl={selectedHlsManifestUrl}
                             fallbackSignedUrl={signedPreviewUrl}
-                          />
-                        </div>
-                      )}
-
-                      {selectedYoutubeId && (
-                        <div className="overflow-hidden rounded-lg border border-border bg-black">
-                          <iframe
-                            src={`https://www.youtube-nocookie.com/embed/${selectedYoutubeId}?rel=0&modestbranding=1`}
-                            title={selectedLesson.title}
-                            className="aspect-video w-full"
-                            allowFullScreen
                           />
                         </div>
                       )}

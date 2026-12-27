@@ -660,7 +660,7 @@ export function LessonPlayerShell({ course, lesson }: LessonPlayerShellProps) {
 
         {/* Center Column — Video Player + Lesson Details + Overview/Resources Tabs */}
         <main className="min-w-0 p-4 sm:p-6 lg:p-8">
-          {/* 16:9 ImageKit Signed Video, YouTube Player, Processing Placeholder, or Paywall */}
+          {/* 16:9 ImageKit Signed HLS Video, Processing Placeholder, Empty State, or Paywall */}
           <div className="relative aspect-video w-full overflow-hidden rounded-2xl border border-border bg-[#030612] shadow-lg">
             {hasAccess && lesson.videoStatus === "processing" ? (
               <div className="flex h-full w-full flex-col items-center justify-center gap-2.5 p-6 text-center text-sm text-muted-foreground">
@@ -686,15 +686,6 @@ export function LessonPlayerShell({ course, lesson }: LessonPlayerShellProps) {
                 onTimeUpdate={handleVideoTimeUpdate}
                 onPause={handleVideoPause}
                 onEnded={handleVideoEnded}
-              />
-            ) : hasAccess && lesson.youtubeId ? (
-              <iframe
-                key={lesson.youtubeId}
-                src={`https://www.youtube-nocookie.com/embed/${lesson.youtubeId}?rel=0&modestbranding=1`}
-                title={lesson.title}
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-                className="absolute inset-0 h-full w-full"
               />
             ) : hasAccess ? (
               <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-6 text-center text-sm text-muted-foreground">

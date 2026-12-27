@@ -43,7 +43,18 @@ export async function CourseCatalog() {
           </Link>
         </div>
 
-        <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+        {featured.length === 0 ? (
+          <div className="mt-10 rounded-2xl border border-border bg-card p-12 text-center">
+            <p className="text-base font-medium text-foreground">
+              New courses are coming soon
+            </p>
+            <p className="mt-1.5 text-sm text-muted-foreground">
+              Publish your first course in Admin Studio and it will appear here
+              automatically.
+            </p>
+          </div>
+        ) : (
+          <div className="mt-10 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
           {featured.map((course) => {
             const lessonsCount = getAllLessonsForCourse(course).length;
             const durationLabel = getCourseDurationLabel(course);
@@ -122,7 +133,8 @@ export async function CourseCatalog() {
               </SpotlightCard>
             );
           })}
-        </div>
+          </div>
+        )}
       </div>
     </section>
   );

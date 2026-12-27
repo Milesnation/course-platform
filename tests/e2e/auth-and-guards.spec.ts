@@ -22,10 +22,10 @@ test.describe("Auth Pages, Route Guards, API Auth & Security Headers", () => {
     ).toBeVisible();
   });
 
-  test("marks lesson player pages as noindex", async ({ page }) => {
-    await page.goto(
-      "/courses/fullstack-nextjs-architecture/lessons/course-architecture-overview"
-    );
+  test("marks /reset-password and /checkout/success appropriately", async ({
+    page,
+  }) => {
+    await page.goto("/reset-password");
     const robotsMeta = await page
       .locator('meta[name="robots"]')
       .getAttribute("content");

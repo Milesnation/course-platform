@@ -65,21 +65,20 @@ test.describe("Webhooks, Media Signing Security & Catalog Flows", () => {
     expect(res.status()).toBe(404);
   });
 
-  test("courses catalog renders searchable courses and links to sales pages", async ({
+  test("courses catalog renders cleanly with zero YouTube embeds", async ({
     page,
   }) => {
     await page.goto("/courses");
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    const firstCourseLink = page.locator('a[href^="/courses/"]').first();
-    await expect(firstCourseLink).toBeVisible();
+    await expect(page.locator('iframe[src*="youtube"]')).toHaveCount(0);
   });
 
-  test("clicking a buy CTA while logged out routes visitor to /sign-in", async ({
+  test("clicking a subscription CTA while logged out routes visitor to /sign-in", async ({
     page,
   }) => {
-    await page.goto("/courses/fullstack-nextjs-architecture");
+    await page.goto("/");
     const buyButton = page
-      .getByRole("button", { name: /Buy Course|Subscribe|Get Lifetime/i })
+      .getByRole("button", { name: /Subscribe|Get Lifetime|Start Monthly/i })
       .first();
     await expect(buyButton).toBeVisible();
     await buyButton.click();

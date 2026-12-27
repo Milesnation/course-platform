@@ -284,7 +284,29 @@ export function CoursesCatalogClient({ courses }: { courses: PublicCourse[] }) {
         </div>
 
         {/* Course Grid */}
-        {displayedItems.length === 0 ? (
+        {courses.length === 0 ? (
+          <div className="mt-12 rounded-2xl border border-border bg-card p-12 text-center">
+            <p className="text-base font-medium text-foreground">
+              No published courses yet
+            </p>
+            <p className="mt-1.5 text-sm text-muted-foreground">
+              {user?.role === "admin"
+                ? "Publish a course in Admin Studio and it will appear here automatically."
+                : "New courses are being prepared — check back soon."}
+            </p>
+            {user?.role === "admin" && (
+              <Link
+                href="/admin/courses"
+                className={cn(
+                  buttonVariants({ variant: "luminous", size: "sm" }),
+                  "mt-5"
+                )}
+              >
+                Open Admin Studio
+              </Link>
+            )}
+          </div>
+        ) : displayedItems.length === 0 ? (
           <div className="mt-12 rounded-2xl border border-border bg-card p-12 text-center">
             <p className="text-sm font-medium text-foreground">
               No courses match your current filters

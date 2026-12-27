@@ -3,11 +3,7 @@ import { asc, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import { courses, entitlements, lessons, sections } from "@/db/schema";
 import { normalizeLevel } from "@/lib/admin-courses";
-import {
-  getPublicCourseBySlug,
-  PUBLIC_COURSES,
-  type PublicCourse,
-} from "@/lib/catalog-public";
+import { type PublicCourse } from "@/lib/catalog-public";
 import { resolvePublicMediaUrl } from "@/lib/imagekit";
 
 function formatDuration(seconds: number | null | undefined): string {
@@ -46,14 +42,9 @@ function mapDbCourseToPublicCourse(
     }[];
   }
 ): PublicCourse {
-  const staticMeta = getPublicCourseBySlug(row.slug);
   const previewPath = row.previewVideoPath?.trim() ?? "";
-  const isYoutubeTrailer = previewPath.startsWith("youtube:");
-  const trailerYoutubeId = isYoutubeTrailer
-    ? previewPath.slice("youtube:".length)
-    : staticMeta?.trailerYoutubeId ?? "";
   const trailerVideoUrl =
-    previewPath && !isYoutubeTrailer
+    previewPath && !previewPath.startsWith("youtube:")
       ? resolvePublicMediaUrl(previewPath, "")
       : undefined;
 
@@ -61,25 +52,24 @@ function mapDbCourseToPublicCourse(
     id: row.id,
     slug: row.slug,
     title: row.title,
-    subtitle: row.subtitle ?? staticMeta?.subtitle ?? "",
+    subtitle: row.subtitle ?? "",
     description: row.description,
     thumbnail: resolvePublicMediaUrl(
       row.thumbnailPath,
-      staticMeta?.thumbnail ?? "/images/course-fullstack.jpg"
+      "/images/course-fullstack.jpg"
     ),
-    trailerYoutubeId,
     trailerVideoUrl: trailerVideoUrl || undefined,
     priceCents: row.priceCents,
     polarProductId: row.polarProductId ?? "",
     status: row.status,
     level: normalizeLevel(row.level),
-    category: staticMeta?.category ?? "Engineering",
-    topics: staticMeta?.topics ?? ["web-dev"],
+    category: "Engineering",
+    topics: ["web-dev"],
     updatedAt: row.updatedAt.toLocaleDateString("en-US", {
       month: "short",
       year: "numeric",
     }),
-    ordersCount: staticMeta?.ordersCount ?? 0,
+    ordersCount: 0,
     sections: row.sections.map((sec) => ({
       id: sec.id,
       title: sec.title,
@@ -132,14 +122,10 @@ export async function getCachedPublishedCourses(): Promise<PublicCourse[]> {
       },
     });
 
-    if (rows.length === 0) {
-      return PUBLIC_COURSES;
-    }
-
     return rows.map(mapDbCourseToPublicCourse);
   } catch (error) {
-    console.error("getCachedPublishedCourses failed, falling back:", error);
-    return PUBLIC_COURSES;
+    console.error("getCachedPublishedCourses failed:", error);
+    return [];
   }
 }
 
@@ -184,7 +170,7 @@ export async function getCachedPublishedCourseBySlug(
     return mapDbCourseToPublicCourse(row);
   } catch (error) {
     console.error(`getCachedPublishedCourseBySlug(${slug}) failed:`, error);
-    return getPublicCourseBySlug(slug) ?? null;
+    return null;
   }
 }
 
@@ -204,15 +190,11 @@ export async function getCachedPublishedCourseSlugs(): Promise<
       columns: { slug: true, updatedAt: true },
       orderBy: [asc(courses.sortOrder), asc(courses.createdAt)],
     });
-    if (rows.length > 0) return rows;
+    return rows;
   } catch (error) {
     console.error("getCachedPublishedCourseSlugs failed:", error);
+    return [];
   }
-
-  return PUBLIC_COURSES.map((c) => ({
-    slug: c.slug,
-    updatedAt: new Date(),
-  }));
 }
 
 /**

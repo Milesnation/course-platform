@@ -65,6 +65,7 @@ export function HlsVideoPlayer({
     new Map()
   );
   const directRecoveryAttemptsRef = React.useRef(0);
+  const isActiveRef = React.useRef(false);
 
   const [mode, setMode] = React.useState<"hls" | "direct">(
     hlsManifestUrl ? "hls" : "direct"
@@ -174,6 +175,7 @@ export function HlsVideoPlayer({
     if (!video) return;
 
     let cancelled = false;
+    isActiveRef.current = true;
 
     const cleanupHls = () => {
       if (hlsInstanceRef.current) {
@@ -182,9 +184,49 @@ export function HlsVideoPlayer({
       }
     };
 
+    const stopVideoElement = () => {
+      isActiveRef.current = false;
+      try {
+        video.pause();
+        video.removeAttribute("src");
+        video.load();
+      } catch {
+        // Ignore teardown errors
+      }
+    };
+
+    const pauseIfHidden = () => {
+      if (document.visibilityState === "hidden") {
+        try {
+          video.pause();
+        } catch {
+          // Ignore pause errors
+        }
+      }
+    };
+
+    const pauseOnPageLeave = () => {
+      try {
+        video.pause();
+      } catch {
+        // Ignore pause errors
+      }
+    };
+
+    document.addEventListener("visibilitychange", pauseIfHidden);
+    window.addEventListener("pagehide", pauseOnPageLeave);
+    window.addEventListener("beforeunload", pauseOnPageLeave);
+
+    const detachLifecycleListeners = () => {
+      document.removeEventListener("visibilitychange", pauseIfHidden);
+      window.removeEventListener("pagehide", pauseOnPageLeave);
+      window.removeEventListener("beforeunload", pauseOnPageLeave);
+    };
+
     if (mode === "direct") {
       cleanupHls();
       if (directSrc) {
+        video.src = directSrc;
         setInitializing(false);
       } else {
         void (async () => {
@@ -209,12 +251,17 @@ export function HlsVideoPlayer({
       }
       return () => {
         cancelled = true;
+        detachLifecycleListeners();
+        stopVideoElement();
       };
     }
 
     if (!hlsManifestUrl) {
       setMode("direct");
-      return;
+      return () => {
+        cancelled = true;
+        detachLifecycleListeners();
+      };
     }
 
     // Attach HLS.js with a custom signing loader (signs master manifest, variant playlists, and every segment)
@@ -314,7 +361,9 @@ export function HlsVideoPlayer({
 
       return () => {
         cancelled = true;
+        detachLifecycleListeners();
         cleanupHls();
+        stopVideoElement();
       };
     }
 
@@ -336,6 +385,8 @@ export function HlsVideoPlayer({
 
       return () => {
         cancelled = true;
+        detachLifecycleListeners();
+        stopVideoElement();
       };
     }
 
@@ -343,7 +394,9 @@ export function HlsVideoPlayer({
 
     return () => {
       cancelled = true;
+      detachLifecycleListeners();
       cleanupHls();
+      stopVideoElement();
     };
   }, [
     mode,
@@ -366,6 +419,9 @@ export function HlsVideoPlayer({
     e: React.SyntheticEvent<HTMLVideoElement>
   ) => {
     const video = e.currentTarget;
+    if (!isActiveRef.current || (!video.currentSrc && !video.getAttribute("src"))) {
+      return;
+    }
 
     if (mode === "hls") {
       await switchToDirectFallback();
@@ -413,7 +469,6 @@ export function HlsVideoPlayer({
     <div className={cn("relative h-full w-full bg-black", className)}>
       <video
         ref={setMergedVideoRef}
-        src={mode === "direct" ? directSrc ?? undefined : undefined}
         poster={poster}
         controls
         playsInline

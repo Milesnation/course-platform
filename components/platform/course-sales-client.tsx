@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useDemoSession } from "@/components/demo-session-provider";
 import { CheckoutButton } from "@/components/platform/checkout-button";
+import { ManagedVideoPlayer } from "@/components/platform/managed-video-player";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -96,53 +97,50 @@ export function CourseSalesClient({ course }: { course: PublicCourse }) {
             {course.description}
           </p>
 
-          {/* Dedicated Course Preview Trailer */}
+          {/* Dedicated Course Preview Trailer / Cover */}
           <div className="mt-8 overflow-hidden rounded-2xl border border-border bg-[#030612]">
             <div className="relative aspect-video w-full">
-              {trailerPlaying ? (
-                course.trailerVideoUrl ? (
-                  <video
+              {course.trailerVideoUrl ? (
+                trailerPlaying ? (
+                  <ManagedVideoPlayer
                     src={course.trailerVideoUrl}
-                    controls
+                    poster={course.thumbnail}
                     autoPlay
-                    playsInline
                     className="absolute inset-0 h-full w-full bg-black object-contain"
                   />
-                ) : course.trailerYoutubeId ? (
-                  <iframe
-                    src={`https://www.youtube-nocookie.com/embed/${course.trailerYoutubeId}?autoplay=1&rel=0&modestbranding=1`}
-                    title={`${course.title} trailer`}
-                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                    allowFullScreen
-                    className="absolute inset-0 h-full w-full"
-                  />
                 ) : (
-                  <div className="flex h-full w-full items-center justify-center text-sm text-muted-foreground">
-                    Preview trailer coming soon.
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setTrailerPlaying(true)}
+                    className="group relative flex h-full w-full items-center justify-center cursor-pointer"
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={course.thumbnail}
+                      alt={`${course.title} preview trailer`}
+                      className="absolute inset-0 h-full w-full object-cover opacity-80 transition-transform duration-500 group-hover:scale-[1.02]"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#040714]/80 via-[#040714]/20 to-transparent" />
+                    <div className="relative z-10 flex flex-col items-center gap-3">
+                      <span className="btn-luminous flex size-16 items-center justify-center rounded-full">
+                        <Play className="ml-0.5 size-6 fill-current" />
+                      </span>
+                      <span className="rounded-full border border-white/15 bg-black/60 px-3.5 py-1 text-xs font-medium text-white backdrop-blur-md">
+                        Watch course trailer
+                      </span>
+                    </div>
+                  </button>
                 )
               ) : (
-                <button
-                  type="button"
-                  onClick={() => setTrailerPlaying(true)}
-                  className="group relative flex h-full w-full items-center justify-center cursor-pointer"
-                >
+                <div className="relative h-full w-full">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={course.thumbnail}
-                    alt={`${course.title} preview trailer`}
-                    className="absolute inset-0 h-full w-full object-cover opacity-80 transition-transform duration-500 group-hover:scale-[1.02]"
+                    alt={course.title}
+                    className="absolute inset-0 h-full w-full object-cover"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-[#040714]/80 via-[#040714]/20 to-transparent" />
-                  <div className="relative z-10 flex flex-col items-center gap-3">
-                    <span className="btn-luminous flex size-16 items-center justify-center rounded-full">
-                      <Play className="ml-0.5 size-6 fill-current" />
-                    </span>
-                    <span className="rounded-full border border-white/15 bg-black/60 px-3.5 py-1 text-xs font-medium text-white backdrop-blur-md">
-                      Watch course trailer
-                    </span>
-                  </div>
-                </button>
+                  <div className="absolute inset-0 bg-gradient-to-t from-[#040714]/65 via-transparent to-transparent" />
+                </div>
               )}
             </div>
           </div>
