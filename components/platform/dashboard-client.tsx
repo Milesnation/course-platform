@@ -239,7 +239,7 @@ export function DashboardClient({ courses }: { courses: PublicCourse[] }) {
             </Link>
           </div>
         ) : (
-          <div className="mt-5 grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+          <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3 lg:gap-6">
             {myCourses.map((course) => {
               const lessons = getAllLessonsForCourse(course);
               const done = lessons.filter(isLessonDone).length;
@@ -249,80 +249,100 @@ export function DashboardClient({ courses }: { courses: PublicCourse[] }) {
                   : 0;
               const nextIncomplete =
                 lessons.find((l) => !isLessonDone(l)) ?? lessons[0];
+              const primaryHref = nextIncomplete
+                ? `/courses/${course.slug}/lessons/${nextIncomplete.slug}`
+                : `/courses/${course.slug}`;
 
               return (
-                <SpotlightCard key={course.id}>
+                <SpotlightCard
+                  key={course.id}
+                  className="group transition-transform duration-200 hover:-translate-y-0.5"
+                >
                   <div className="flex h-full flex-col">
-                    <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-border bg-[#050918]">
+                    <Link
+                      href={primaryHref}
+                      className="relative block aspect-[16/9] w-full overflow-hidden border-b border-border bg-[#050918]"
+                    >
                       <Image
                         src={course.thumbnail}
                         alt={course.title}
                         fill
-                        sizes="(max-width: 768px) 100vw, 360px"
-                        className="object-cover"
+                        sizes="(max-width: 768px) 50vw, 360px"
+                        className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
                       />
                       {pct === 100 && (
-                        <div className="absolute left-3 top-3">
+                        <div className="absolute left-2 top-2 sm:left-3 sm:top-3">
                           <Badge
                             variant="success"
-                            className="bg-[#061812]/85 text-[11px]"
+                            className="bg-[#061812]/85 px-1.5 py-0.5 text-[10px] sm:px-2.5 sm:text-[11px]"
                           >
-                            <CheckCircle2 className="size-3" />
+                            <CheckCircle2 className="size-2.5 sm:size-3" />
                             Completed
                           </Badge>
                         </div>
                       )}
                       {course.status !== "published" && (
-                        <div className="absolute right-3 top-3">
+                        <div className="absolute right-2 top-2 sm:right-3 sm:top-3">
                           <Badge
                             variant="warning"
-                            className="bg-black/75 text-[10px]"
+                            className="bg-black/75 px-1.5 py-0.5 text-[10px]"
                           >
-                            Archived / Owned
+                            Archived
                           </Badge>
                         </div>
                       )}
-                    </div>
+                    </Link>
 
-                    <CardHeader className="pb-3">
-                      <CardTitle className="text-base">{course.title}</CardTitle>
-                      <CardDescription className="line-clamp-2 text-xs">
+                    <CardHeader className="p-3 pb-2 sm:p-6 sm:pb-3">
+                      <Link
+                        href={primaryHref}
+                        className="transition-colors hover:text-primary"
+                      >
+                        <CardTitle className="line-clamp-2 text-[13px] leading-snug sm:text-base">
+                          {course.title}
+                        </CardTitle>
+                      </Link>
+                      <CardDescription className="mt-1 line-clamp-2 text-[11px] leading-relaxed sm:text-xs">
                         {course.subtitle}
                       </CardDescription>
                     </CardHeader>
 
-                    <CardContent className="mt-auto pb-4">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="inline-flex items-center gap-1.5 text-muted-foreground">
-                          <BookOpen className="size-3.5 text-primary" />
-                          {done} / {lessons.length} lessons
+                    <CardContent className="mt-auto px-3 pb-3 sm:px-6 sm:pb-4">
+                      <div className="flex items-center justify-between text-[11px] sm:text-xs">
+                        <span className="inline-flex items-center gap-1 text-muted-foreground sm:gap-1.5">
+                          <BookOpen className="size-3 text-primary sm:size-3.5" />
+                          {done}/{lessons.length}
+                          <span className="hidden sm:inline">
+                            {" "}
+                            {lessons.length === 1 ? "lesson" : "lessons"}
+                          </span>
                         </span>
                         <span className="font-mono font-semibold tabular-nums text-foreground">
                           {pct}%
                         </span>
                       </div>
-                      <Progress value={pct} className="mt-2" />
+                      <Progress value={pct} className="mt-1.5 sm:mt-2" />
                     </CardContent>
 
-                    <CardFooter className="border-t border-border pt-4">
-                      {nextIncomplete && (
-                        <Link
-                          href={`/courses/${course.slug}/lessons/${nextIncomplete.slug}`}
-                          className={cn(
-                            buttonVariants({
-                              variant: "secondary",
-                              size: "sm",
-                            }),
-                            "w-full"
-                          )}
-                        >
-                          {done === 0
+                    <CardFooter className="border-t border-border px-3 py-2.5 sm:px-6 sm:py-4">
+                      <Link
+                        href={primaryHref}
+                        className={cn(
+                          buttonVariants({
+                            variant: "secondary",
+                            size: "sm",
+                          }),
+                          "h-7 w-full text-[11px] sm:h-8 sm:text-xs"
+                        )}
+                      >
+                        {!nextIncomplete
+                          ? "View course"
+                          : done === 0
                             ? "Start course"
                             : pct === 100
                               ? "Review course"
-                              : "Continue watching"}
-                        </Link>
-                      )}
+                              : "Continue"}
+                      </Link>
                     </CardFooter>
                   </div>
                 </SpotlightCard>
@@ -395,7 +415,7 @@ export function DashboardClient({ courses }: { courses: PublicCourse[] }) {
           )}
         </div>
 
-        <div className="mt-5 grid grid-cols-1 gap-6 md:grid-cols-3">
+        <div className="mt-5 grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3 lg:gap-6">
           {recommended.map(({ course, reason }) => {
             const owned = ownsCourseMock(
               accessMode,
@@ -403,8 +423,15 @@ export function DashboardClient({ courses }: { courses: PublicCourse[] }) {
               ownedSingleSlugs
             );
             const firstLesson = getAllLessonsForCourse(course)[0];
+            const actionHref =
+              owned && firstLesson
+                ? `/courses/${course.slug}/lessons/${firstLesson.slug}`
+                : `/courses/${course.slug}`;
             return (
-              <SpotlightCard key={course.id}>
+              <SpotlightCard
+                key={course.id}
+                className="group transition-transform duration-200 hover:-translate-y-0.5"
+              >
                 <div className="flex h-full flex-col">
                   <Link
                     href={`/courses/${course.slug}`}
@@ -414,46 +441,48 @@ export function DashboardClient({ courses }: { courses: PublicCourse[] }) {
                       src={course.thumbnail}
                       alt={course.title}
                       fill
-                      sizes="(max-width: 768px) 100vw, 360px"
-                      className="object-cover"
+                      sizes="(max-width: 768px) 50vw, 360px"
+                      className="object-cover transition-transform duration-500 ease-out group-hover:scale-[1.03]"
                     />
                   </Link>
 
-                  <div className="flex flex-1 flex-col justify-between p-5">
+                  <div className="flex flex-1 flex-col justify-between p-3 sm:p-5">
                     <div>
-                      <p className="text-[11px] font-medium text-primary">
+                      <p className="line-clamp-1 text-[10px] font-medium text-primary sm:text-[11px]">
                         {reason}
                       </p>
-                      <p className="mt-1 text-sm font-semibold text-foreground">
-                        {course.title}
-                      </p>
-                      <p className="mt-1.5 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+                      <Link
+                        href={`/courses/${course.slug}`}
+                        className="mt-1 block transition-colors hover:text-primary"
+                      >
+                        <p className="line-clamp-2 text-[13px] font-semibold leading-snug text-foreground sm:text-sm">
+                          {course.title}
+                        </p>
+                      </Link>
+                      <p className="mt-1 line-clamp-2 text-[11px] leading-relaxed text-muted-foreground sm:mt-1.5 sm:text-xs">
                         {course.subtitle}
                       </p>
                     </div>
 
-                    <div className="mt-5 flex items-center justify-between border-t border-border pt-4">
+                    <div className="mt-3 flex items-center justify-between gap-1.5 border-t border-border pt-2.5 sm:mt-5 sm:pt-4">
                       {owned ? (
-                        <span className="text-xs font-medium text-success">
+                        <span className="text-[11px] font-medium text-success sm:text-xs">
                           Unlocked
                         </span>
                       ) : (
-                        <span className="font-mono text-sm font-semibold tabular-nums text-foreground">
+                        <span className="font-mono text-xs font-semibold tabular-nums text-foreground sm:text-sm">
                           {formatUsd(course.priceCents)}
                         </span>
                       )}
                       <Link
-                        href={
-                          owned && firstLesson
-                            ? `/courses/${course.slug}/lessons/${firstLesson.slug}`
-                            : `/courses/${course.slug}`
-                        }
+                        href={actionHref}
                         className={cn(
-                          buttonVariants({ variant: "ghost", size: "sm" })
+                          buttonVariants({ variant: "ghost", size: "sm" }),
+                          "h-7 px-2 text-[11px] sm:h-8 sm:px-3 sm:text-xs"
                         )}
                       >
                         {owned ? "Watch" : "Preview"}
-                        <ArrowRight className="size-3.5" />
+                        <ArrowRight className="size-3 sm:size-3.5" />
                       </Link>
                     </div>
                   </div>
